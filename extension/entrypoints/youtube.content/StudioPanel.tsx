@@ -11,7 +11,12 @@ import {
 } from "@/lib/audio-level";
 import { base64ToBlob } from "@/lib/base64";
 import { inputLabel, pickDevice, type AudioInput, type SavedInput } from "@/lib/devices";
-import { isMessageFor, type BackgroundMessage, type OffscreenMessage } from "@/lib/messages";
+import {
+  isMessageFor,
+  type BackgroundMessage,
+  type CaptureState,
+  type OffscreenMessage,
+} from "@/lib/messages";
 import { STORAGE } from "@/lib/storage-keys";
 import { studioState } from "./studio-state";
 
@@ -74,6 +79,9 @@ export function StudioPanel({ onClosed }: PanelProps) {
   const trackerRef = useRef<LevelTracker>({ silentSince: null });
   const [headphones, setHeadphones] = useState(false);
   const [test, setTest] = useState<TestState>({ phase: "idle" });
+  const [capture, setCapture] = useState<{ state: CaptureState; message: string | null } | null>(
+    null,
+  );
 
   const close = useCallback(() => {
     studioState.setOpen(false);
@@ -143,6 +151,9 @@ export function StudioPanel({ onClosed }: PanelProps) {
         case "studio:closed":
           studioState.setOpen(false);
           break;
+        case "capture:status":
+          setCapture({ state: message.state, message: message.message });
+          break;
       }
     }
     chrome.runtime.onMessage.addListener(onMessage);
@@ -211,6 +222,18 @@ export function StudioPanel({ onClosed }: PanelProps) {
           <X aria-hidden size={20} strokeWidth={1.75} />
         </button>
       </header>
+
+      {capture ? (
+        capture.state === "habilitada" ? (
+          <p className="caption capture-ok" role="status">
+            Karaoke conectado: lo oyes a través del Estudio.
+          </p>
+        ) : (
+          <p className="caption capture-notice" role="status">
+            {capture.message}
+          </p>
+        )
+      ) : null}
 
       {permissionNeeded ? (
         <div className="stack">

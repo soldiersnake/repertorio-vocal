@@ -18,6 +18,19 @@ describe("isMessageFor", () => {
     ).toBe(true);
   });
 
+  it("valida los mensajes de captura de la pestaña", () => {
+    expect(isMessageFor({ target: "offscreen", type: "capture:start", streamId: "abc" }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "capture:start", streamId: "" }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "capture:stop" }, "offscreen")).toBe(true);
+    expect(
+      isMessageFor({ target: "content", type: "capture:status", state: "habilitada", message: null }, "content"),
+    ).toBe(true);
+    expect(
+      isMessageFor({ target: "content", type: "capture:status", state: "otra", message: null }, "content"),
+    ).toBe(false);
+    expect(isMessageFor({ target: "content", type: "action:toggle" }, "content")).toBe(true);
+  });
+
   it("rechaza mensajes para otro destino", () => {
     expect(isMessageFor({ target: "offscreen", type: "studio:open" }, "background")).toBe(false);
     expect(isMessageFor({ target: "background", type: "studio:open" }, "content")).toBe(false);

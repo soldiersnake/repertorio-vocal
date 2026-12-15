@@ -1,6 +1,7 @@
 import ReactDOM from "react-dom/client";
 import type { ContentScriptContext, ShadowRootContentScriptUi } from "#imports";
 import "@/assets/tokens.css";
+import { isMessageFor } from "@/lib/messages";
 import { isWatchPage } from "@/lib/youtube-page";
 import { StudioButton } from "./StudioButton";
 import { StudioPanel } from "./StudioPanel";
@@ -112,6 +113,13 @@ export default defineContentScript({
     // Al terminar una navegación YouTube puede volver a pintar el reproductor.
     ctx.addEventListener(window, "yt-navigate-finish", queueSync);
     ctx.onInvalidated(unmount);
+
+    // Icono de la barra o Alt+Shift+E (vía background): abre o cierra el panel.
+    function onMessage(message: unknown) {
+      if (isMessageFor(message, "content") && message.type === "action:toggle") studioState.toggle();
+    }
+    chrome.runtime.onMessage.addListener(onMessage);
+    ctx.onInvalidated(() => chrome.runtime.onMessage.removeListener(onMessage));
 
     queueSync();
     await queue;

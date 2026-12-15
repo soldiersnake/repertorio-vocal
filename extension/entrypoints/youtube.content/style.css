@@ -140,6 +140,18 @@ label,
   color: var(--fg-muted);
 }
 
+.capture-ok {
+  color: var(--fg);
+}
+
+.capture-notice {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+
 .caption.error {
   color: var(--danger);
 }

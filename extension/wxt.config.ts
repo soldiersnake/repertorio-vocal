@@ -8,7 +8,14 @@ export default defineConfig({
   manifest: {
     name: "Repertorio Vocal — Estudio",
     description: "Graba tu voz mientras ensayas con un karaoke de YouTube.",
-    permissions: ["offscreen", "storage"],
+    permissions: ["offscreen", "storage", "tabCapture"],
+    action: { default_title: "Repertorio Vocal — Estudio" },
+    commands: {
+      _execute_action: {
+        suggested_key: { default: "Alt+Shift+E" },
+        description: "Abrir o cerrar el Estudio",
+      },
+    },
     host_permissions: ["https://www.youtube.com/*"],
     minimum_chrome_version: "116",
   },

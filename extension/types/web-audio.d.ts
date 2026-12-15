@@ -7,3 +7,11 @@ interface AudioSinkOptions {
 interface AudioContextOptions {
   sinkId?: string | AudioSinkOptions;
 }
+
+// Restricciones heredadas de Chrome para capturar una pestaña con el streamId de tabCapture.
+interface MediaTrackConstraints {
+  mandatory?: {
+    chromeMediaSource: "tab";
+    chromeMediaSourceId: string;
+  };
+}

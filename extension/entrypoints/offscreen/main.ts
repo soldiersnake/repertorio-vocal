@@ -15,6 +15,9 @@ let audioContext: AudioContext | null = null;
 let levelTimer: number | null = null;
 let recorder: MediaRecorder | null = null;
 let currentDeviceId: string | null = null;
+/** Audio de la pestaña (karaoke) y el contexto que lo vuelve a reproducir (SPEC-03 §4). */
+let tabStream: MediaStream | null = null;
+let playbackContext: AudioContext | null = null;
 let lastRecovery = 0;
 
 function send(message: ContentMessage): void {
@@ -138,6 +141,40 @@ function startTest(): void {
   }, TEST_DURATION_MS);
 }
 
+function stopCapture(): void {
+  tabStream?.getTracks().forEach((track) => track.stop());
+  tabStream = null;
+  void playbackContext?.close();
+  playbackContext = null;
+}
+
+/**
+ * Al capturar la pestaña, Chrome la silencia: el karaoke se vuelve a reproducir aquí
+ * para que el usuario lo siga oyendo (y, en SPEC-03, por la salida que elija).
+ */
+async function startCapture(streamId: string): Promise<void> {
+  stopCapture();
+  try {
+    // Restricciones heredadas de Chrome (`mandatory`) que exige la captura de pestañas.
+    tabStream = await navigator.mediaDevices.getUserMedia({
+      audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } },
+      video: false,
+    });
+  } catch {
+    send({
+      target: "content",
+      type: "capture:status",
+      state: "error",
+      message: "No se pudo capturar el audio de la pestaña. Cierra el Estudio y vuelve a abrirlo con el icono de la barra.",
+    });
+    return;
+  }
+  playbackContext = new AudioContext();
+  if (playbackContext.state === "suspended") await playbackContext.resume();
+  playbackContext.createMediaStreamSource(tabStream).connect(playbackContext.destination);
+  send({ target: "content", type: "capture:status", state: "habilitada", message: null });
+}
+
 chrome.runtime.onMessage.addListener((message: unknown) => {
   if (!isMessageFor(message, "offscreen")) return;
   switch (message.type) {
@@ -151,6 +188,12 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
     case "mic:test:start":
       startTest();
       break;
+    case "capture:start":
+      void startCapture(message.streamId);
+      break;
+    case "capture:stop":
+      stopCapture();
+      break;
   }
 });
 
@@ -158,4 +201,7 @@ navigator.mediaDevices.addEventListener("devicechange", () => {
   void listInputs();
 });
 
-window.addEventListener("pagehide", stopInput);
+window.addEventListener("pagehide", () => {
+  stopInput();
+  stopCapture();
+});

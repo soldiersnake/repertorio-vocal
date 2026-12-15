@@ -20,6 +20,8 @@ export type OffscreenMessage = Base<"offscreen"> &
     | { type: "mic:refresh" }
     | { type: "mic:select"; deviceId: string }
     | { type: "mic:test:start" }
+    | { type: "capture:start"; streamId: string }
+    | { type: "capture:stop" }
   );
 
 /** Mensajes que recibe el panel (content script). */
@@ -31,13 +33,25 @@ export type ContentMessage = Base<"content"> &
     | { type: "mic:error"; message: string }
     | { type: "mic:permission-needed" }
     | { type: "studio:closed" }
+    | { type: "action:toggle" }
+    | { type: "capture:status"; state: CaptureState; message: string | null }
   );
+
+/** Estado de la captura del audio de la pestaña (karaoke). */
+export type CaptureState = "habilitada" | "no-habilitada" | "error";
 
 export type StudioMessage = BackgroundMessage | OffscreenMessage | ContentMessage;
 
 const TYPES: Record<Target, readonly string[]> = {
   background: ["studio:open", "studio:close", "permission:open", "permission:granted"],
-  offscreen: ["mic:start", "mic:refresh", "mic:select", "mic:test:start"],
+  offscreen: [
+    "mic:start",
+    "mic:refresh",
+    "mic:select",
+    "mic:test:start",
+    "capture:start",
+    "capture:stop",
+  ],
   content: [
     "mic:devices",
     "mic:level",
@@ -45,6 +59,8 @@ const TYPES: Record<Target, readonly string[]> = {
     "mic:error",
     "mic:permission-needed",
     "studio:closed",
+    "action:toggle",
+    "capture:status",
   ],
 };
 
@@ -68,6 +84,13 @@ export function isMessageFor<T extends Target>(
       return typeof value.base64 === "string" && typeof value.mimeType === "string";
     case "mic:error":
       return typeof value.message === "string";
+    case "capture:start":
+      return typeof value.streamId === "string" && value.streamId.length > 0;
+    case "capture:status":
+      return (
+        (value.state === "habilitada" || value.state === "no-habilitada" || value.state === "error") &&
+        (value.message === null || typeof value.message === "string")
+      );
     case "mic:devices":
       return (
         Array.isArray(value.devices) &&
