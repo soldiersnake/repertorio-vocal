@@ -7,11 +7,15 @@ import { isMessageFor, micErrorMessage, type ContentMessage } from "@/lib/messag
 
 const LEVEL_INTERVAL_MS = 50;
 const TEST_DURATION_MS = 5000;
+/** Margen para no reintentar en bucle si el dispositivo falla seguido. */
+const RECOVERY_COOLDOWN_MS = 5000;
 
 let stream: MediaStream | null = null;
 let audioContext: AudioContext | null = null;
 let levelTimer: number | null = null;
 let recorder: MediaRecorder | null = null;
+let currentDeviceId: string | null = null;
+let lastRecovery = 0;
 
 function send(message: ContentMessage): void {
   void chrome.runtime.sendMessage(message).catch(() => {
@@ -43,8 +47,30 @@ async function listInputs(): Promise<void> {
   send({ target: "content", type: "mic:devices", devices: inputs });
 }
 
+/**
+ * El dispositivo de audio se reinició o desconectó (p. ej. Windows cambió la frecuencia de
+ * muestreo de la interfaz). Se reabre la entrada una vez; si vuelve a fallar enseguida, se avisa.
+ */
+function onAudioDeviceError(): void {
+  const deviceId = currentDeviceId;
+  stopInput();
+  const now = Date.now();
+  if (deviceId && now - lastRecovery > RECOVERY_COOLDOWN_MS) {
+    lastRecovery = now;
+    void selectInput(deviceId);
+    return;
+  }
+  send({
+    target: "content",
+    type: "mic:error",
+    message:
+      "El dispositivo de audio se reinició o se desconectó. Vuelve a elegir la entrada o pulsa «Actualizar».",
+  });
+}
+
 async function selectInput(deviceId: string): Promise<void> {
   stopInput();
+  currentDeviceId = deviceId;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -63,7 +89,9 @@ async function selectInput(deviceId: string): Promise<void> {
     return;
   }
 
-  audioContext = new AudioContext();
+  // Sin salida: el contexto solo mide la entrada, así no depende del dispositivo de reproducción.
+  audioContext = new AudioContext({ sinkId: { type: "none" } });
+  audioContext.addEventListener("error", onAudioDeviceError);
   // El offscreen no recibe gestos del usuario: el contexto puede nacer suspendido
   // y el analizador solo vería silencio.
   if (audioContext.state === "suspended") await audioContext.resume();

@@ -1,6 +1,6 @@
 {
   "name": "repertorio-vocal-estudio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Extensión de Repertorio Vocal: graba tu voz mientras ensayas con un karaoke de YouTube.",
   "scripts": {
     "dev": "wxt",

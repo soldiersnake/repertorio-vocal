@@ -59,7 +59,7 @@ Uso personal y para amigos, sin fines de lucro.
 - Hecho cuando: grabo 3 tomas de una canción, las vuelvo a escuchar alineadas y puedo bajar el karaoke para oírme solo.
 
 ### F2 — Conexión web ↔ extensión
-- **SPEC-06** · Login de la extensión con la cuenta de Supabase (misma que la web).
+- **SPEC-06** · Login de la extensión con la cuenta de Supabase (misma que la web). **Al publicarlo:** en la Chrome Web Store (Privacidad → Uso de datos) marcar «Información de identificación personal» (correo) e «Información de autenticación», y actualizar `extension/PRIVACIDAD.md`.
 - **SPEC-07** · Tabla `takes` (solo metadatos) + la extensión reconoce la pieza por `videoId` ("Estás practicando: …") y registra cada toma; la web muestra nº de tomas y "Último ensayo" combinado (D7).
 - Hecho cuando: grabo en YouTube y al abrir la pieza en la web veo la toma contada y la fecha actualizada.
 
