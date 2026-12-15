@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { isMessageFor, micErrorMessage } from "./messages";
+
+describe("isMessageFor", () => {
+  it("acepta mensajes válidos para su destino", () => {
+    expect(isMessageFor({ target: "background", type: "studio:open" }, "background")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "mic:select", deviceId: "b2" }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "content", type: "mic:level", rms: 0.1, peak: 0.3 }, "content")).toBe(true);
+    expect(
+      isMessageFor(
+        {
+          target: "content",
+          type: "mic:devices",
+          devices: [{ deviceId: "a", label: "Mic" }],
+        },
+        "content",
+      ),
+    ).toBe(true);
+  });
+
+  it("rechaza mensajes para otro destino", () => {
+    expect(isMessageFor({ target: "offscreen", type: "studio:open" }, "background")).toBe(false);
+    expect(isMessageFor({ target: "background", type: "studio:open" }, "content")).toBe(false);
+  });
+
+  it("rechaza tipos desconocidos y campos mal formados", () => {
+    expect(isMessageFor(null, "content")).toBe(false);
+    expect(isMessageFor("studio:open", "background")).toBe(false);
+    expect(isMessageFor({ target: "background", type: "otro" }, "background")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "mic:select" }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "content", type: "mic:level", rms: "alto", peak: 1 }, "content")).toBe(false);
+    expect(
+      isMessageFor(
+        { target: "content", type: "mic:devices", devices: [{ id: 1 }] },
+        "content",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("micErrorMessage", () => {
+  it("traduce los errores de getUserMedia", () => {
+    expect(micErrorMessage("NotAllowedError")).toMatch(/permiso/);
+    expect(micErrorMessage("NotFoundError")).toMatch(/desconectado/);
+    expect(micErrorMessage("NotReadableError")).toMatch(/Otra aplicación/);
+    expect(micErrorMessage("CualquierOtro")).toMatch(/Inténtalo de nuevo/);
+  });
+});

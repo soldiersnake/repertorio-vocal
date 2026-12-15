@@ -24,3 +24,17 @@ npm run dev
 npm run check                # typecheck + lint + tests + build
 ```
 Esquema de base de datos: `supabase/migrations/`.
+
+## Extensión «Estudio» (Chrome / Brave)
+Graba tu voz mientras ensayas con un karaoke de YouTube. Vive en `extension/` (WXT + React + TypeScript) y tiene su propio `package.json`; la web y Vercel no la incluyen.
+
+```bash
+cd extension
+npm install
+npm run build        # genera extension/.output/chrome-mv3
+npm run check        # typecheck + lint + tests + build
+```
+
+Para instalarla: `chrome://extensions` (o `brave://extensions`) → activar **Modo desarrollador** → **Cargar descomprimida** → carpeta `extension/.output/chrome-mv3`. Abre un video de YouTube y pulsa el botón del micrófono en los controles del reproductor. Requiere Chrome 116 o superior.
+
+Plan y especificaciones: [`docs/PLAN_GRABACION_KARAOKE.md`](docs/PLAN_GRABACION_KARAOKE.md) y [`docs/specs/`](docs/specs/).
