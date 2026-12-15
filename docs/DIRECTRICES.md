@@ -42,3 +42,14 @@ Las escribe y mantiene el agente **Testing**; las cumple el agente **Develop**. 
 - **D-43 [bloqueante]** Prohibido: texto con degradado, emojis como iconos, eyebrow/kicker sobre los títulos, tarjetas anidadas, barra de color en un solo lateral de una caja, glassmorphism decorativo.
 - **D-44** Iconos solo de `lucide-react`, mismo grosor de trazo.
 - **D-45** Datos numéricos (notas, minutos, fechas) con cifras tabulares.
+
+## 6. Extensión (`extension/`)
+
+Aplican también D-20, D-22, D-23, D-24, D-33, D-40 a D-44 (los tokens viven en `extension/assets/tokens.css`, copia de `src/app/globals.css`).
+
+- **D-50 [bloqueante]** `cd extension && npm run check` sin errores (typecheck + lint + tests + build) y `npm run check` de la raíz sigue en verde.
+- **D-51 [bloqueante]** Permisos mínimos en `wxt.config.ts`: solo los que usa el spec vigente y `host_permissions` limitados a `https://www.youtube.com/*`. Nada de `<all_urls>`.
+- **D-52 [bloqueante]** El micrófono y la captura de audio solo se abren en el documento offscreen, nunca en el content script ni en la página de YouTube.
+- **D-53 [bloqueante]** Ningún audio sale del ordenador: sin `fetch`/subidas de audio; entre contextos solo viajan niveles numéricos y la prueba local en base64.
+- **D-54 [bloqueante]** La interfaz inyectada vive en Shadow DOM (`createShadowRootUi`) y no rompe YouTube: las teclas pulsadas dentro del panel no disparan los atajos del reproductor.
+- **D-55** Mensajes entre contextos tipados en `extension/lib/messages.ts` y validados con `isMessageFor` al recibirlos.

@@ -1,0 +1,25 @@
+/* Tokens del sistema "Sala de ensayo" — copia de src/app/globals.css de la web (DESIGN.md).
+   Si cambian allí, se cambian aquí. Las fuentes de la web no se cargan dentro del Shadow DOM
+   (Chrome ignora @font-face en él), así que la extensión usa las de sistema como respaldo. */
+:host,
+:root {
+  --bg: oklch(0.17 0.012 60);
+  --surface: oklch(0.21 0.014 60);
+  --surface-2: oklch(0.25 0.016 60);
+  --line: oklch(0.32 0.014 60);
+  --fg: oklch(0.94 0.012 80);
+  --fg-muted: oklch(0.74 0.02 70);
+  --brass: oklch(0.8 0.12 78);
+  --brass-ink: oklch(0.22 0.03 70);
+  --danger: oklch(0.7 0.16 25);
+  --radius: 6px;
+  /* Solo extensión: iconos sobre el reproductor de YouTube y sombra del panel flotante. */
+  --on-video: oklch(0.98 0 0);
+  --shadow: 0 16px 40px oklch(0 0 0 / 0.45);
+  --font-body: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-caption: 0.8125rem;
+  --text-small: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-title: 1.375rem;
+}
