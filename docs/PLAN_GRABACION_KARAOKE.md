@@ -52,7 +52,7 @@ Uso personal y para amigos, sin fines de lucro.
 
 ### F1 — Extensión MVP (sin login, todo local)
 - **SPEC-02** · Esqueleto WXT + botón "Grabar toma" inyectado en el reproductor de YouTube + selector de entrada de audio con vúmetro (D10) + confirmación de auriculares (D11).
-- **SPEC-03** · Captura simultánea: pestaña (`chrome.tabCapture` → documento offscreen) + micrófono; devolver el audio de la pestaña a los auriculares; dos `MediaRecorder`.
+- **SPEC-03** · Icono de la barra de Chrome abre/cierra el panel del Estudio en la pestaña de YouTube (y, fuera de un video, explica dónde usarlo) + captura simultánea: pestaña (`chrome.tabCapture` → documento offscreen) + micrófono; devolver el audio de la pestaña a los auriculares; dos `MediaRecorder`.
 - **SPEC-04** · Almacenamiento local de tomas (`toma.json` + 2 audios) y lista de tomas por video.
 - **SPEC-05** · Reproductor: voz + pista sincronizadas, fader por pista, ajuste fino de latencia (± ms) guardado en la toma, exportar.
 - Hecho cuando: grabo 3 tomas de una canción, las vuelvo a escuchar alineadas y puedo bajar el karaoke para oírme solo.
