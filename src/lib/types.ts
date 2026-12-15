@@ -18,6 +18,7 @@ export type Piece = {
   status: PieceStatus;
   difficulty: number;
   notes: string | null;
+  youtube_video_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -55,6 +56,7 @@ export const PIECE_FIELDS = [
   "range_high",
   "status",
   "difficulty",
+  "youtube_video_id",
   "notes",
 ] as const;
 

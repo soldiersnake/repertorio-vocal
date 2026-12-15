@@ -16,6 +16,7 @@ import {
   type PieceFormValues,
 } from "@/lib/types";
 import { firstFieldErrors, pieceSchema, readPieceValues } from "@/lib/validation";
+import { youTubeWatchUrl } from "@/lib/youtube";
 
 type PieceFormProps = {
   action: (state: PieceFormState, formData: FormData) => Promise<PieceFormState>;
@@ -44,6 +45,7 @@ function initialValues(piece?: Piece): PieceFormValues {
     range_high: piece.range_high ?? "",
     status: piece.status,
     difficulty: String(piece.difficulty),
+    youtube_video_id: piece.youtube_video_id ? youTubeWatchUrl(piece.youtube_video_id) : "",
     notes: piece.notes ?? "",
   };
 }
@@ -82,23 +84,43 @@ export function PieceForm({ action, piece, cancelHref }: PieceFormProps) {
         Los campos con <span className="text-brass">*</span> son obligatorios.
       </p>
 
-      <TextField {...field("title")} label="Título" required requiredMark maxLength={160} />
+      <TextField
+        {...field("title")}
+        label="Título"
+        required
+        requiredMark
+        maxLength={160}
+        placeholder="p. ej. Largo al factotum o Crimen"
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           {...field("composer")}
-          label="Compositor"
+          label="Compositor / artista"
           required
           requiredMark
           maxLength={120}
+          placeholder="p. ej. Rossini o Gustavo Cerati"
           autoComplete="off"
         />
-        <TextField {...field("work")} label="Obra" maxLength={160} hint="Ópera, ciclo u oratorio." />
+        <TextField
+          {...field("work")}
+          label="Obra"
+          maxLength={160}
+          placeholder="p. ej. Il barbiere di Siviglia"
+          hint="Ópera, musical, ciclo o álbum al que pertenece."
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <TextField {...field("role")} label="Rol" maxLength={80} />
-        <TextField {...field("language")} label="Idioma" maxLength={40} />
+        <TextField
+          {...field("role")}
+          label="Rol"
+          maxLength={80}
+          placeholder="p. ej. Figaro"
+          hint="Personaje que cantas, si es de ópera o musical."
+        />
+        <TextField {...field("language")} label="Idioma" maxLength={40} placeholder="p. ej. Italiano" />
         <TextField {...field("key")} label="Tonalidad" maxLength={20} placeholder="p. ej. Fa mayor" />
       </div>
 
@@ -145,6 +167,18 @@ export function PieceForm({ action, piece, cancelHref }: PieceFormProps) {
         hint="1 = asequible, 5 = muy exigente."
         error={errors.difficulty}
         numeric
+      />
+
+      <TextField
+        {...field("youtube_video_id")}
+        label="Enlace de YouTube"
+        hint="El karaoke o la versión con la que ensayas."
+        inputMode="url"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={200}
+        placeholder="p. ej. https://youtu.be/…"
       />
 
       <TextAreaField

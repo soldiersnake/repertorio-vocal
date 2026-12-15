@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Pencil, Play } from "lucide-react";
 import { BackLink } from "@/components/BackLink";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { Datum } from "@/components/Datum";
@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/supabase/require-user";
 import type { Piece, Rehearsal } from "@/lib/types";
 import { idSchema } from "@/lib/validation";
+import { youTubeWatchUrl } from "@/lib/youtube";
 import { addRehearsal, deletePiece, deleteRehearsal } from "../actions";
 
 export const metadata: Metadata = { title: "Pieza · Repertorio Vocal" };
@@ -99,6 +100,18 @@ export default async function PiezaPage({ params }: PiezaPageProps) {
           </section>
 
           <div className="flex flex-wrap items-start gap-3">
+            {piece.youtube_video_id ? (
+              <a
+                href={youTubeWatchUrl(piece.youtube_video_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-ui bg-brass px-4 text-body font-semibold text-brass-ink no-underline transition-colors hover:bg-brass/90"
+              >
+                <Play aria-hidden size={18} strokeWidth={1.75} />
+                Practicar en YouTube
+                <span className="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+            ) : null}
             <Link
               href={`${HOME_PATH}/${piece.id}/editar`}
               className="inline-flex h-11 items-center gap-2 rounded-ui border border-line px-4 text-body font-medium text-fg no-underline transition-colors hover:border-fg-muted hover:bg-surface"
@@ -114,6 +127,11 @@ export default async function PiezaPage({ params }: PiezaPageProps) {
               pendingLabel="Borrando pieza…"
             />
           </div>
+          {piece.youtube_video_id ? null : (
+            <p className="text-small text-fg-muted">
+              Añade el enlace de YouTube desde «Editar pieza» para practicar con él.
+            </p>
+          )}
         </article>
 
         <section aria-labelledby="ensayos-heading" className="flex min-w-0 flex-col gap-6">
