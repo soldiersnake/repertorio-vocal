@@ -42,6 +42,7 @@ Uso personal y para amigos, sin fines de lucro.
 | D8 | Procesado del navegador desactivado al grabar (`echoCancellation`, `noiseSuppression`, `autoGainControl` = false) | Si no, Chrome trata la voz como una videollamada y estropea el timbre |
 | D9 | Extensión con **WXT + React + TypeScript**, en la carpeta `extension/` de este mismo repo | Un solo repo; tipos y cliente de Supabase compartibles |
 | D10 | **Cualquier entrada de audio** sirve: micrófono del portátil, USB, auriculares con micro o placa de audio (p. ej. Shure + Focusrite). Selector con todas las entradas (`enumerateDevices`), vúmetro para comprobar que llega señal y se recuerda la última elegida | La app no puede asumir el equipo de cada usuario |
+| D12 | **Salida de audio elegible**: selector de salida (auriculares, altavoces, placa de audio…) junto al de entrada; el karaoke capturado, la prueba de micrófono y las tomas suenan por la salida elegida (`AudioContext.setSinkId` / `setSinkId` en el offscreen) y se recuerda la última | No todos tienen una placa de audio, ni la llevan siempre; cada uno escucha por lo que tenga |
 | D11 | **Auriculares obligatorios** para grabar: antes de la primera toma de cada sesión se pide confirmar «Estoy usando auriculares», con la explicación de por qué | Sin auriculares el micrófono capta el karaoke que sale por los altavoces y la voz queda mezclada con el ambiente; el navegador no puede detectar de forma fiable si hay auriculares |
 
 ## 4. Fases
@@ -52,7 +53,7 @@ Uso personal y para amigos, sin fines de lucro.
 
 ### F1 — Extensión MVP (sin login, todo local)
 - **SPEC-02** · Esqueleto WXT + botón "Grabar toma" inyectado en el reproductor de YouTube + selector de entrada de audio con vúmetro (D10) + confirmación de auriculares (D11).
-- **SPEC-03** · Captura simultánea: pestaña (`chrome.tabCapture` → documento offscreen) + micrófono; devolver el audio de la pestaña a los auriculares; dos `MediaRecorder`.
+- **SPEC-03** · Selector de **salida de audio** (D12) + icono de la barra de Chrome abre/cierra el panel del Estudio en la pestaña de YouTube (y, fuera de un video, explica dónde usarlo) + captura simultánea: pestaña (`chrome.tabCapture` → documento offscreen) + micrófono; devolver el audio de la pestaña a los auriculares; dos `MediaRecorder`.
 - **SPEC-04** · Almacenamiento local de tomas (`toma.json` + 2 audios) y lista de tomas por video.
 - **SPEC-05** · Reproductor: voz + pista sincronizadas, fader por pista, ajuste fino de latencia (± ms) guardado en la toma, exportar.
 - Hecho cuando: grabo 3 tomas de una canción, las vuelvo a escuchar alineadas y puedo bajar el karaoke para oírme solo.
