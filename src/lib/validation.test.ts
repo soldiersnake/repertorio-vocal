@@ -7,6 +7,7 @@ import {
   readPieceValues,
   rehearsalSchema,
   signupSchema,
+  YOUTUBE_URL_ERROR,
 } from "./validation";
 
 function errorsOf(result: { success: boolean; error?: Parameters<typeof firstFieldErrors>[0] }) {
@@ -67,6 +68,7 @@ describe("pieceSchema", () => {
       range_high: null,
       status: "por_aprender",
       difficulty: 3,
+      youtube_video_id: null,
       notes: null,
     });
   });
@@ -100,7 +102,7 @@ describe("pieceSchema", () => {
   it("exige título y compositor", () => {
     const errors = errorsOf(pieceSchema.safeParse({ title: "  ", composer: "" }));
     expect(errors.title).toBe("Escribe el título de la pieza.");
-    expect(errors.composer).toBe("Escribe el compositor.");
+    expect(errors.composer).toBe("Escribe el compositor o artista.");
   });
 
   it("limita la longitud de los textos", () => {
@@ -144,6 +146,21 @@ describe("pieceSchema", () => {
     expect(errors.difficulty).toBe("La dificultad va del 1 al 5.");
     const notNumber = errorsOf(pieceSchema.safeParse({ ...base, difficulty: "mucha" }));
     expect(notNumber.difficulty).toMatch(/número/);
+  });
+
+  it("deja en null el enlace de YouTube vacío", () => {
+    expect(pieceSchema.safeParse({ ...base, youtube_video_id: "" }).data?.youtube_video_id).toBeNull();
+    expect(pieceSchema.safeParse(base).data?.youtube_video_id).toBeNull();
+  });
+
+  it("guarda solo el ID del video de YouTube", () => {
+    const result = pieceSchema.safeParse({ ...base, youtube_video_id: "https://youtu.be/dQw4w9WgXcQ?si=x" });
+    expect(result.data?.youtube_video_id).toBe("dQw4w9WgXcQ");
+  });
+
+  it("rechaza enlaces que no son de un video de YouTube", () => {
+    const errors = errorsOf(pieceSchema.safeParse({ ...base, youtube_video_id: "https://vimeo.com/1" }));
+    expect(errors.youtube_video_id).toBe(YOUTUBE_URL_ERROR);
   });
 });
 

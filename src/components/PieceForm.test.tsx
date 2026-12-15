@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Piece, PieceFormState } from "@/lib/types";
+import { YOUTUBE_URL_ERROR } from "@/lib/validation";
 import { PieceForm } from "./PieceForm";
 
 vi.mock("next/link", () => ({
@@ -28,6 +29,7 @@ const PIECE: Piece = {
   status: "en_estudio",
   difficulty: 5,
   notes: null,
+  youtube_video_id: null,
   created_at: "2026-11-01T00:00:00Z",
   updated_at: "2026-11-01T00:00:00Z",
 };
@@ -50,6 +52,7 @@ describe("PieceForm", () => {
       "Tonalidad",
       "Nota grave",
       "Nota aguda",
+      "Enlace de YouTube",
       "Notas",
     ]) {
       expect(screen.getByLabelText(new RegExp(`^${label}`))).toBeInTheDocument();
@@ -91,7 +94,7 @@ describe("PieceForm", () => {
 
     expect(action).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Título/)).toHaveAccessibleDescription("Escribe el título de la pieza.");
-    expect(screen.getByLabelText(/^Compositor/)).toHaveAccessibleDescription("Escribe el compositor.");
+    expect(screen.getByLabelText(/^Compositor/)).toHaveAccessibleDescription("Escribe el compositor o artista.");
     expect(screen.getByLabelText(/^Título/)).toHaveFocus();
   });
 
@@ -110,6 +113,28 @@ describe("PieceForm", () => {
     const formData = action.mock.calls[0][1];
     expect(formData.get("status")).toBe("listo");
     expect(formData.get("range_low")).toBe("D3");
+  });
+
+  it("rechaza un enlace que no es de YouTube y lo enfoca", async () => {
+    const action = vi.fn<Action>();
+    const { user } = setup(action, PIECE);
+
+    await user.type(screen.getByLabelText(/^Enlace de YouTube/), "https://vimeo.com/1");
+    await user.click(screen.getByRole("button", { name: "Guardar pieza" }));
+
+    expect(action).not.toHaveBeenCalled();
+    const input = screen.getByLabelText(/^Enlace de YouTube/);
+    expect(input).toHaveAccessibleDescription(
+      `El karaoke o la versión con la que ensayas. ${YOUTUBE_URL_ERROR}`,
+    );
+    expect(input).toHaveFocus();
+  });
+
+  it("al editar muestra el enlace del video guardado", () => {
+    setup(vi.fn<Action>(), { ...PIECE, youtube_video_id: "dQw4w9WgXcQ" });
+    expect(screen.getByLabelText(/^Enlace de YouTube/)).toHaveValue(
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
   });
 
   it("deshabilita el botón mientras guarda", async () => {

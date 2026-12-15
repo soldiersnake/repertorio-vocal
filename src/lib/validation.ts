@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { compareNotes, NOTE_PATTERN } from "./music";
 import { isNotFutureDate } from "./dates";
+import { parseYouTubeVideoId } from "./youtube";
 import { PIECE_FIELDS, PIECE_STATUSES, type PieceFormValues } from "./types";
 
 /** Convierte los vacíos de un formulario ("", "   ", null) en `null` y recorta espacios. */
@@ -47,6 +48,26 @@ const noteField = (label: string) =>
       .nullable(),
   );
 
+export const YOUTUBE_URL_ERROR =
+  "Pega un enlace de un video de YouTube, por ejemplo https://youtu.be/… o https://www.youtube.com/watch?v=…";
+
+/** Acepta cualquier enlace de YouTube (o un ID suelto) y lo deja como ID de 11 caracteres. */
+const youtubeVideoIdField = z.preprocess(
+  blankToNull,
+  z
+    .string()
+    .max(200, { error: YOUTUBE_URL_ERROR })
+    .transform((value, ctx) => {
+      const id = parseYouTubeVideoId(value);
+      if (!id) {
+        ctx.issues.push({ code: "custom", message: YOUTUBE_URL_ERROR, input: value });
+        return z.NEVER;
+      }
+      return id;
+    })
+    .nullable(),
+);
+
 export const emailField = z.preprocess(
   (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
   z.email({ error: "Escribe un correo válido, por ejemplo nombre@dominio.com." }),
@@ -76,7 +97,7 @@ export const pieceSchema = z
     ),
     composer: requiredText(
       120,
-      "Escribe el compositor.",
+      "Escribe el compositor o artista.",
       "Acorta el compositor a 120 caracteres como máximo.",
     ),
     work: optionalText(160, "Acorta la obra a 160 caracteres como máximo."),
@@ -102,6 +123,7 @@ export const pieceSchema = z
         .max(5, { error: "La dificultad va del 1 al 5." })
         .default(3),
     ),
+    youtube_video_id: youtubeVideoIdField,
     notes: optionalText(2000, "Acorta las notas a 2000 caracteres como máximo."),
   })
   .refine(

@@ -2,6 +2,7 @@
 
 ## Para quién
 Cantantes líricos (estudiantes de conservatorio, coralistas, solistas) que preparan arias, canciones y roles. Llevan hoy su repertorio en libretas, notas del móvil o una hoja de cálculo.
+También sirve a quien ensaya repertorio popular con karaoke de YouTube.
 
 ## Escena de uso
 De noche o entre clases, en la sala de ensayo o en casa con el móvil apoyado en el atril. Luz baja, manos ocupadas con la partitura: consultas rápidas, pocas pulsaciones, letra legible a un brazo de distancia.

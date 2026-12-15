@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { HOME_PATH, LOGIN_PATH } from "@/lib/auth-routes";
 import { createClient } from "@/lib/supabase/server";
-import type { ActionState, PieceFormState, RehearsalFormState } from "@/lib/types";
+import type {
+  ActionState,
+  PieceFormState,
+  PieceFormValues,
+  RehearsalFormState,
+} from "@/lib/types";
 import {
   firstFieldErrors,
   idSchema,
@@ -22,6 +27,9 @@ const DELETE_PIECE_ERROR = "No se pudo borrar la pieza. Inténtalo de nuevo en u
 const SAVE_REHEARSAL_ERROR = "No se pudo registrar el ensayo. Inténtalo de nuevo en unos segundos.";
 const DELETE_REHEARSAL_ERROR = "No se pudo borrar el ensayo. Inténtalo de nuevo en unos segundos.";
 
+const UNIQUE_VIOLATION = "23505";
+const DUPLICATE_VIDEO_ERROR = "Este video ya está asociado a otra pieza de tu repertorio.";
+
 const piecePath = (id: string) => `${HOME_PATH}/${id}`;
 
 /** Cliente y usuario de la sesión; sin sesión corta y manda a /login (D-12a). */
@@ -30,6 +38,28 @@ async function requireSession() {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) redirect(LOGIN_PATH);
   return { supabase, user: data.user };
+}
+
+/** Estado de formulario cuando el video ya está en otra pieza; intenta nombrarla. */
+async function duplicateVideoState(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  videoId: string,
+  values: PieceFormValues,
+): Promise<PieceFormState> {
+  let message = DUPLICATE_VIDEO_ERROR;
+  try {
+    const { data } = await supabase
+      .from("pieces")
+      .select("title")
+      .eq("user_id", userId)
+      .eq("youtube_video_id", videoId)
+      .maybeSingle<{ title: string }>();
+    if (data) message = `Este video ya está asociado a otra pieza de tu repertorio: «${data.title}».`;
+  } catch {
+    // Sin título: se queda el mensaje genérico.
+  }
+  return { fieldErrors: { youtube_video_id: message }, values };
 }
 
 export async function createPiece(
@@ -48,6 +78,9 @@ export async function createPiece(
       .insert({ ...parsed.data, user_id: user.id })
       .select("id")
       .single<{ id: string }>();
+    if (error?.code === UNIQUE_VIOLATION && parsed.data.youtube_video_id) {
+      return duplicateVideoState(supabase, user.id, parsed.data.youtube_video_id, values);
+    }
     if (error || !data) return { error: SAVE_PIECE_ERROR, values };
     id = data.id;
   } catch {
@@ -78,6 +111,9 @@ export async function updatePiece(
       .eq("user_id", user.id)
       .select("id")
       .maybeSingle<{ id: string }>();
+    if (error?.code === UNIQUE_VIOLATION && parsed.data.youtube_video_id) {
+      return duplicateVideoState(supabase, user.id, parsed.data.youtube_video_id, values);
+    }
     if (error) return { error: SAVE_PIECE_ERROR, values };
     if (!data) return { error: PIECE_NOT_FOUND, values };
   } catch {
