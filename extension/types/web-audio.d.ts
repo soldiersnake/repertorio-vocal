@@ -15,3 +15,8 @@ interface MediaTrackConstraints {
     chromeMediaSourceId: string;
   };
 }
+
+// AudioContext.setSinkId (Chrome ≥110): elegir el dispositivo de salida del contexto.
+interface AudioContext {
+  setSinkId(sinkId: string | AudioSinkOptions): Promise<void>;
+}

@@ -1,7 +1,7 @@
 # Ficha para la Chrome Web Store — Repertorio Vocal: Estudio
 
 Archivos de esta carpeta: `icon-128.png`, `captura-1280x800.png`, `promo-440x280.png`.
-Paquete: `extension/.output/repertorio-vocal-estudio-0.1.0-chrome.zip` (se genera con `npm run zip`).
+Paquete: `extension/.output/repertorio-vocal-estudio-<versión>-chrome.zip` (se genera con `npm run zip`; para actualizar, sube la versión en `package.json` y súbelo en la pestaña «Paquete»).
 
 ---
 
@@ -21,11 +21,16 @@ Repertorio Vocal: Estudio añade un botón de micrófono a los controles del rep
 • Elige cualquier entrada de audio: el micrófono del portátil, unos auriculares con micro o tu interfaz de audio (Focusrite, Behringer, etc.).
 • Comprueba en el vúmetro que llega señal, con avisos si no se oye nada o si estás saturando.
 • Confirma que usas auriculares, para que el karaoke no se cuele en tu voz.
+• Elige por dónde quieres oír el karaoke y tus tomas: auriculares, altavoces o tu interfaz.
+• Graba una toma: cuenta atrás, el video arranca y se graban tu voz y el karaoke en pistas separadas.
+• Escucha la toma con el karaoke o solo tu voz.
 • Haz una prueba de micrófono de 5 segundos y escúchate sin los filtros de videollamada del navegador.
 
-La extensión recuerda la entrada que elegiste. El audio nunca sale de tu ordenador: no se envía a ningún servidor.
+Atajo: Alt+Shift+E abre o cierra el Estudio.
 
-Próximamente: grabar tomas completas con tu voz y la pista por separado, y conectarlas con tu repertorio en Repertorio Vocal.
+La extensión recuerda tu entrada y tu salida. El audio nunca sale de tu ordenador: no se envía a ningún servidor.
+
+Próximamente: guardar tus tomas y conectarlas con tu repertorio en Repertorio Vocal.
 
 Esta extensión no está afiliada a YouTube ni a Google.
 ```
@@ -51,7 +56,8 @@ Ayudar a cantantes a preparar y comprobar su entrada de audio (micrófono o inte
 | Permiso | Texto |
 |---|---|
 | `offscreen` | `Se usa para abrir el micrófono elegido por el usuario en un documento interno de la extensión y medir su nivel o grabar una prueba de 5 segundos, sin procesar audio dentro de la página de YouTube.` |
-| `storage` | `Guarda en el navegador la entrada de audio que eligió el usuario y su confirmación de que usa auriculares.` |
+| `storage` | `Guarda en el navegador la entrada y la salida de audio que eligió el usuario y su confirmación de que usa auriculares.` |
+| `tabCapture` | `Captura solo el audio de la pestaña de YouTube donde el usuario abrió el Estudio pulsando el icono de la extensión (o Alt+Shift+E), para reproducir el karaoke por la salida de audio elegida y grabarlo en una pista separada de la voz. No captura imagen ni contenido de la página y el audio no sale del dispositivo.` |
 | Permiso de host (`https://www.youtube.com/*`) | `Muestra el botón y el panel «Estudio» en las páginas de video de YouTube. No lee ni modifica el contenido de la página más allá de añadir ese botón.` |
 
 **¿Usas código remoto?** → **No, no uso código remoto.**

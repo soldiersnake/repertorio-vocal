@@ -140,11 +140,38 @@ label,
   color: var(--fg-muted);
 }
 
-.capture-ok {
+.capture {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+
+.capture svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.capture--ok {
+  border: 1px solid var(--brass);
+  background: var(--surface);
   color: var(--fg);
 }
 
-.capture-notice {
+.capture--ok svg {
+  color: var(--brass);
+}
+
+.capture--off {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.notice {
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -272,8 +299,135 @@ select:hover {
   background: var(--fg);
 }
 
-audio {
-  width: 100%;
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ── Toma ─────────────────────────────────────────────────────── */
+
+.take {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.group-title {
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.record .rec-dot {
+  fill: currentColor;
+}
+
+.countdown,
+.recording {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.countdown-number {
+  margin: 0;
+  text-align: center;
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.rec-dot-live {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--danger);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.last-take {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.progress {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--surface-2);
+}
+
+.progress-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--brass);
+  transform-origin: left center;
+}
+
+.time {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .spin {
@@ -292,5 +446,8 @@ audio {
   }
   .meter-fill {
     transition: none;
+  }
+  .rec-dot-live {
+    animation: none;
   }
 }

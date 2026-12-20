@@ -1,0 +1,208 @@
+import { useEffect, useReducer, useRef, useState } from "react";
+import { Circle, Square, X } from "lucide-react";
+import { isMessageFor, type TakeInfo } from "@/lib/messages";
+import { formatDuration, takeReducer } from "@/lib/take";
+import { send } from "./messaging";
+import { PlaybackControls } from "./PlaybackControls";
+import { currentVideoId, onVideoEnded, pauseVideo, playVideo, prepareVideo } from "./youtube-video";
+
+const COUNTDOWN_SECONDS = 3;
+
+type TakeSectionProps = {
+  /** Karaoke conectado, entrada elegida y auriculares marcados. */
+  canRecord: boolean;
+  disabledReason: string | null;
+  onBusyChange: (busy: boolean) => void;
+};
+
+/** Grabar una toma (voz + karaoke por separado) y escucharla (SPEC-03 §5.5–5.6). */
+export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSectionProps) {
+  const [phase, dispatch] = useReducer(takeReducer, { name: "idle" });
+  const [fromStart, setFromStart] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [take, setTake] = useState<TakeInfo | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [positionMs, setPositionMs] = useState(0);
+  const [voiceOnly, setVoiceOnly] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const startSecondRef = useRef(0);
+
+  const busy = phase.name !== "idle";
+  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+
+  // Mensajes del offscreen sobre la toma y su reproducción.
+  useEffect(() => {
+    function onMessage(message: unknown) {
+      if (!isMessageFor(message, "content")) return;
+      switch (message.type) {
+        case "take:recorded":
+          dispatch({ type: "recorded" });
+          setTake(message.take);
+          setPositionMs(0);
+          break;
+        case "take:error":
+          dispatch({ type: "failed" });
+          setError(message.message);
+          break;
+        case "playback:progress":
+          if (message.source === "take") setPositionMs(message.positionMs);
+          break;
+        case "playback:ended":
+          if (message.source === "take") {
+            setPlaying(false);
+            setPositionMs(0);
+          }
+          break;
+      }
+    }
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => chrome.runtime.onMessage.removeListener(onMessage);
+  }, []);
+
+  // Cuenta atrás: al llegar a 0 arrancan los grabadores y el video.
+  useEffect(() => {
+    if (phase.name !== "counting") return;
+    const timer = window.setTimeout(() => {
+      if (phase.secondsLeft > 1) {
+        dispatch({ type: "tick" });
+        return;
+      }
+      send({
+        target: "offscreen",
+        type: "take:start",
+        videoId: currentVideoId(),
+        startSecond: startSecondRef.current,
+      });
+      playVideo();
+      dispatch({ type: "start", now: Date.now() });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  // Durante la toma: cronómetro, fin del video y navegación a otro video.
+  useEffect(() => {
+    if (phase.name !== "recording") return;
+    const stop = () => {
+      send({ target: "offscreen", type: "take:stop" });
+      dispatch({ type: "stop" });
+    };
+    const tick = window.setInterval(() => setNow(Date.now()), 500);
+    const offEnded = onVideoEnded(stop);
+    window.addEventListener("yt-navigate-start", stop);
+    return () => {
+      window.clearInterval(tick);
+      offEnded();
+      window.removeEventListener("yt-navigate-start", stop);
+    };
+  }, [phase]);
+
+  function arm() {
+    setError(null);
+    setPlaying(false);
+    send({ target: "offscreen", type: "playback:stop" });
+    startSecondRef.current = prepareVideo(fromStart);
+    dispatch({ type: "arm", seconds: COUNTDOWN_SECONDS });
+  }
+
+  function stop() {
+    send({ target: "offscreen", type: "take:stop" });
+    dispatch({ type: "stop" });
+  }
+
+  function playTake() {
+    pauseVideo(); // Que el karaoke en vivo no se superponga a la toma.
+    setPlaying(true);
+    send({ target: "offscreen", type: "playback:play", source: "take", voiceOnly });
+  }
+
+  function toggleVoiceOnly(checked: boolean) {
+    setVoiceOnly(checked);
+    send({ target: "offscreen", type: "playback:voice-only", voiceOnly: checked });
+  }
+
+  return (
+    <section className="take" aria-label="Toma">
+      {phase.name === "idle" ? (
+        <>
+          <div className="check">
+            <input
+              id="rv-from-start"
+              type="checkbox"
+              checked={fromStart}
+              onChange={(event) => setFromStart(event.target.checked)}
+            />
+            <label htmlFor="rv-from-start">Empezar desde el principio</label>
+          </div>
+          <button type="button" className="primary record" disabled={!canRecord} onClick={arm}>
+            <Circle aria-hidden size={16} strokeWidth={1.75} className="rec-dot" />
+            Grabar toma
+          </button>
+          {!canRecord && disabledReason ? <p className="caption">{disabledReason}</p> : null}
+        </>
+      ) : null}
+
+      {phase.name === "counting" ? (
+        <div className="countdown">
+          <p className="countdown-number" aria-live="assertive">
+            {phase.secondsLeft}
+          </p>
+          <button type="button" className="secondary" onClick={() => dispatch({ type: "cancel" })}>
+            <X aria-hidden size={18} strokeWidth={1.75} />
+            Cancelar
+          </button>
+        </div>
+      ) : null}
+
+      {phase.name === "recording" ? (
+        <div className="recording">
+          <p className="rec-time" aria-live="off">
+            <span className="rec-dot-live" aria-hidden />
+            Grabando · <span className="mono">{formatDuration(now - phase.startedAt)}</span>
+          </p>
+          <button type="button" className="primary" onClick={stop}>
+            <Square aria-hidden size={16} strokeWidth={1.75} />
+            Detener
+          </button>
+        </div>
+      ) : null}
+
+      {phase.name === "processing" ? (
+        <p className="caption" role="status">
+          Preparando la toma…
+        </p>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="caption error">
+          {error}
+        </p>
+      ) : null}
+
+      {take && phase.name === "idle" ? (
+        <div className="last-take">
+          <p className="label">
+            Última toma · <span className="mono">{formatDuration(take.durationMs)}</span>
+          </p>
+          <PlaybackControls
+            label="la última toma"
+            durationMs={take.durationMs}
+            playing={playing}
+            positionMs={positionMs}
+            onPlay={playTake}
+            onStop={() => send({ target: "offscreen", type: "playback:stop" })}
+          />
+          <div className="check">
+            <input
+              id="rv-voice-only"
+              type="checkbox"
+              checked={voiceOnly}
+              onChange={(event) => toggleVoiceOnly(event.target.checked)}
+            />
+            <label htmlFor="rv-voice-only">Solo mi voz</label>
+          </div>
+          <p className="caption">La toma se borra al cerrar el panel. Guardar tomas llega en la próxima versión.</p>
+        </div>
+      ) : null}
+    </section>
+  );
+}

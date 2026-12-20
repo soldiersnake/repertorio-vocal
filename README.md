@@ -35,6 +35,12 @@ npm run build        # genera extension/.output/chrome-mv3
 npm run check        # typecheck + lint + tests + build
 ```
 
-Para instalarla: `chrome://extensions` (o `brave://extensions`) → activar **Modo desarrollador** → **Cargar descomprimida** → carpeta `extension/.output/chrome-mv3`. Abre un video de YouTube y pulsa el botón del micrófono en los controles del reproductor. Requiere Chrome 116 o superior.
+Para instalarla: `chrome://extensions` (o `brave://extensions`) → activar **Modo desarrollador** → **Cargar descomprimida** → carpeta `extension/.output/chrome-mv3`. Requiere Chrome 116 o superior.
+
+Cómo grabar una toma:
+1. Abre el karaoke en YouTube y pulsa el **icono de la extensión** en la barra de Chrome (o **Alt+Shift+E**). Esa pulsación conecta el audio de la pestaña: Chrome solo deja capturarlo así. El botón del micrófono en los controles del reproductor abre y cierra el panel.
+2. Con auriculares puestos, marca «Estoy usando auriculares» y elige la entrada (tu micrófono o interfaz) y la salida (por dónde oyes el karaoke).
+3. Pulsa **Grabar toma**: cuenta atrás de 3 s, el video arranca y se graban tu voz y el karaoke en pistas separadas.
+4. Escucha la toma con el karaoke o marca **Solo mi voz**. La toma se borra al cerrar el panel (guardar tomas llega en SPEC-04).
 
 Plan y especificaciones: [`docs/PLAN_GRABACION_KARAOKE.md`](docs/PLAN_GRABACION_KARAOKE.md) y [`docs/specs/`](docs/specs/).

@@ -1,24 +1,64 @@
-// Documento offscreen: único lugar donde se abre el micrófono (SPEC-02 §3).
-// Aquí solo existe chrome.runtime: la elección y memoria de la entrada viven en el panel.
+// Documento offscreen: único lugar donde se abren el micrófono y la captura de la pestaña
+// (D-52). Aquí solo existe chrome.runtime: la memoria de dispositivos vive en el panel.
 import { peak, rms } from "@/lib/audio-level";
-import { arrayBufferToBase64 } from "@/lib/base64";
-import type { AudioInput } from "@/lib/devices";
-import { isMessageFor, micErrorMessage, type ContentMessage } from "@/lib/messages";
+import type { AudioDevice } from "@/lib/devices";
+import {
+  isMessageFor,
+  micErrorMessage,
+  type ContentMessage,
+  type PlaybackSource,
+} from "@/lib/messages";
+import { alignmentDelays } from "@/lib/take";
 
 const LEVEL_INTERVAL_MS = 50;
+const PROGRESS_INTERVAL_MS = 250;
 const TEST_DURATION_MS = 5000;
 /** Margen para no reintentar en bucle si el dispositivo falla seguido. */
 const RECOVERY_COOLDOWN_MS = 5000;
+/** Pequeño margen para programar el arranque simultáneo de las dos pistas. */
+const PLAYBACK_LEAD_S = 0.1;
 
-let stream: MediaStream | null = null;
-let audioContext: AudioContext | null = null;
+// ── Estado ──────────────────────────────────────────────────────────────
+
+/** Entrada: micrófono y su medidor (contexto sin salida, SPEC-02). */
+let micStream: MediaStream | null = null;
+let meterContext: AudioContext | null = null;
 let levelTimer: number | null = null;
-let recorder: MediaRecorder | null = null;
 let currentDeviceId: string | null = null;
-/** Audio de la pestaña (karaoke) y el contexto que lo vuelve a reproducir (SPEC-03 §4). */
-let tabStream: MediaStream | null = null;
-let playbackContext: AudioContext | null = null;
 let lastRecovery = 0;
+
+/** Salida: un contexto que suena por el dispositivo elegido (D12). */
+let playbackContext: AudioContext | null = null;
+let outputDeviceId = "";
+
+/** Karaoke capturado de la pestaña, que vuelve a sonar por la salida elegida. */
+let tabStream: MediaStream | null = null;
+let tabSource: MediaStreamAudioSourceNode | null = null;
+
+/** Grabaciones en curso y resultados en memoria. */
+let testRecorder: MediaRecorder | null = null;
+let testBuffer: AudioBuffer | null = null;
+
+type TakeRecording = { voice: MediaRecorder; track: MediaRecorder };
+let recording: TakeRecording | null = null;
+
+type Take = {
+  voice: AudioBuffer;
+  track: AudioBuffer;
+  delays: { voice: number; track: number };
+};
+let lastTake: Take | null = null;
+
+/** Reproducción en curso. */
+type Playback = {
+  source: PlaybackSource;
+  nodes: AudioBufferSourceNode[];
+  trackGain: GainNode | null;
+  timer: number;
+};
+let playback: Playback | null = null;
+
+// ── Utilidades ──────────────────────────────────────────────────────────
 
 function send(message: ContentMessage): void {
   void chrome.runtime.sendMessage(message).catch(() => {
@@ -26,33 +66,90 @@ function send(message: ContentMessage): void {
   });
 }
 
-function stopInput(): void {
-  if (levelTimer !== null) window.clearInterval(levelTimer);
-  levelTimer = null;
-  if (recorder && recorder.state !== "inactive") recorder.stop();
-  recorder = null;
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
-  void audioContext?.close();
-  audioContext = null;
+function toDevice(device: MediaDeviceInfo): AudioDevice {
+  return { deviceId: device.deviceId, label: device.label, groupId: device.groupId };
 }
 
-async function listInputs(): Promise<void> {
+function preferredMimeType(): string {
+  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+function createRecorder(stream: MediaStream): MediaRecorder {
+  const mimeType = preferredMimeType();
+  return new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+}
+
+/** Graba hasta que se pare y devuelve el audio completo. */
+function collect(recorder: MediaRecorder): Promise<Blob> {
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data.size > 0) chunks.push(event.data);
+  };
+  return new Promise((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType }));
+  });
+}
+
+async function applyOutput(deviceId: string): Promise<void> {
+  outputDeviceId = deviceId;
+  if (!playbackContext) return;
+  try {
+    await playbackContext.setSinkId(deviceId === "default" ? "" : deviceId);
+  } catch {
+    outputDeviceId = "";
+    await playbackContext.setSinkId("").catch(() => undefined);
+    send({
+      target: "content",
+      type: "mic:error",
+      message: "No se pudo usar esa salida de audio. Usamos la predeterminada.",
+    });
+  }
+}
+
+async function ensurePlaybackContext(): Promise<AudioContext> {
+  if (!playbackContext) {
+    playbackContext = new AudioContext();
+    if (outputDeviceId) await applyOutput(outputDeviceId);
+  }
+  if (playbackContext.state === "suspended") await playbackContext.resume();
+  return playbackContext;
+}
+
+async function decode(blob: Blob): Promise<AudioBuffer> {
+  const context = await ensurePlaybackContext();
+  return context.decodeAudioData(await blob.arrayBuffer());
+}
+
+// ── Dispositivos ────────────────────────────────────────────────────────
+
+async function listDevices(): Promise<void> {
   const all = await navigator.mediaDevices.enumerateDevices();
-  const inputs: AudioInput[] = all
-    .filter((device) => device.kind === "audioinput")
-    .map((device) => ({ deviceId: device.deviceId, label: device.label }));
-  // Sin permiso, Chrome devuelve las entradas sin nombre.
+  const inputs = all.filter((d) => d.kind === "audioinput").map(toDevice);
+  const outputs = all.filter((d) => d.kind === "audiooutput").map(toDevice);
+  // Sin permiso, Chrome devuelve los dispositivos sin nombre.
   if (inputs.length > 0 && inputs.every((input) => input.label === "")) {
     send({ target: "content", type: "mic:permission-needed" });
     return;
   }
   send({ target: "content", type: "mic:devices", devices: inputs });
+  send({ target: "content", type: "output:devices", devices: outputs });
+}
+
+// ── Entrada y medidor ───────────────────────────────────────────────────
+
+function stopInput(): void {
+  if (levelTimer !== null) window.clearInterval(levelTimer);
+  levelTimer = null;
+  micStream?.getTracks().forEach((track) => track.stop());
+  micStream = null;
+  void meterContext?.close();
+  meterContext = null;
 }
 
 /**
- * El dispositivo de audio se reinició o desconectó (p. ej. Windows cambió la frecuencia de
- * muestreo de la interfaz). Se reabre la entrada una vez; si vuelve a fallar enseguida, se avisa.
+ * El dispositivo de entrada se reinició o desconectó (p. ej. Windows cambió la frecuencia de
+ * muestreo de la interfaz). Se reabre una vez; si vuelve a fallar enseguida, se avisa.
  */
 function onAudioDeviceError(): void {
   const deviceId = currentDeviceId;
@@ -72,10 +169,11 @@ function onAudioDeviceError(): void {
 }
 
 async function selectInput(deviceId: string): Promise<void> {
+  if (recording) return; // No se cambia de micrófono a mitad de una toma.
   stopInput();
   currentDeviceId = deviceId;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    micStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: { exact: deviceId },
         // D8: sin procesado de videollamada, para no estropear el timbre.
@@ -92,16 +190,14 @@ async function selectInput(deviceId: string): Promise<void> {
     return;
   }
 
-  // Sin salida: el contexto solo mide la entrada, así no depende del dispositivo de reproducción.
-  audioContext = new AudioContext({ sinkId: { type: "none" } });
-  audioContext.addEventListener("error", onAudioDeviceError);
-  // El offscreen no recibe gestos del usuario: el contexto puede nacer suspendido
-  // y el analizador solo vería silencio.
-  if (audioContext.state === "suspended") await audioContext.resume();
-  const analyser = audioContext.createAnalyser();
+  // Sin salida: este contexto solo mide la entrada, así no depende del dispositivo de reproducción.
+  meterContext = new AudioContext({ sinkId: { type: "none" } });
+  meterContext.addEventListener("error", onAudioDeviceError);
+  // El offscreen no recibe gestos del usuario: el contexto puede nacer suspendido.
+  if (meterContext.state === "suspended") await meterContext.resume();
+  const analyser = meterContext.createAnalyser();
   analyser.fftSize = 2048;
-  // No se conecta a la salida: lo que entra no se reproduce.
-  audioContext.createMediaStreamSource(stream).connect(analyser);
+  meterContext.createMediaStreamSource(micStream).connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
 
   levelTimer = window.setInterval(() => {
@@ -110,47 +206,18 @@ async function selectInput(deviceId: string): Promise<void> {
   }, LEVEL_INTERVAL_MS);
 }
 
-function preferredMimeType(): string {
-  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
-  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
-}
-
-function startTest(): void {
-  if (!stream || (recorder && recorder.state !== "inactive")) return;
-  const mimeType = preferredMimeType();
-  const current = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-  const chunks: Blob[] = [];
-  current.ondataavailable = (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
-  };
-  current.onstop = () => {
-    const blob = new Blob(chunks, { type: current.mimeType });
-    void blob.arrayBuffer().then((buffer) => {
-      send({
-        target: "content",
-        type: "mic:test:result",
-        base64: arrayBufferToBase64(buffer),
-        mimeType: current.mimeType,
-      });
-    });
-  };
-  recorder = current;
-  current.start();
-  window.setTimeout(() => {
-    if (current.state !== "inactive") current.stop();
-  }, TEST_DURATION_MS);
-}
+// ── Captura del karaoke ─────────────────────────────────────────────────
 
 function stopCapture(): void {
+  tabSource?.disconnect();
+  tabSource = null;
   tabStream?.getTracks().forEach((track) => track.stop());
   tabStream = null;
-  void playbackContext?.close();
-  playbackContext = null;
 }
 
 /**
- * Al capturar la pestaña, Chrome la silencia: el karaoke se vuelve a reproducir aquí
- * para que el usuario lo siga oyendo (y, en SPEC-03, por la salida que elija).
+ * Al capturar la pestaña, Chrome la silencia: el karaoke se vuelve a reproducir aquí,
+ * por la salida que elija el usuario.
  */
 async function startCapture(streamId: string): Promise<void> {
   stopCapture();
@@ -165,22 +232,184 @@ async function startCapture(streamId: string): Promise<void> {
       target: "content",
       type: "capture:status",
       state: "error",
-      message: "No se pudo capturar el audio de la pestaña. Cierra el Estudio y vuelve a abrirlo con el icono de la barra.",
+      message:
+        "No se pudo capturar el audio de la pestaña. Cierra el Estudio y vuelve a abrirlo con el icono de la barra.",
     });
     return;
   }
-  playbackContext = new AudioContext();
-  if (playbackContext.state === "suspended") await playbackContext.resume();
-  playbackContext.createMediaStreamSource(tabStream).connect(playbackContext.destination);
+  const context = await ensurePlaybackContext();
+  tabSource = context.createMediaStreamSource(tabStream);
+  tabSource.connect(context.destination);
   send({ target: "content", type: "capture:status", state: "habilitada", message: null });
 }
+
+// ── Prueba de micrófono ─────────────────────────────────────────────────
+
+function startTest(): void {
+  if (!micStream || recording || (testRecorder && testRecorder.state !== "inactive")) return;
+  stopPlayback(true);
+  const recorder = createRecorder(micStream);
+  testRecorder = recorder;
+  void collect(recorder)
+    .then(decode)
+    .then((buffer) => {
+      testBuffer = buffer;
+      send({ target: "content", type: "mic:test:result", durationMs: buffer.duration * 1000 });
+    })
+    .catch(() => {
+      send({ target: "content", type: "mic:error", message: "No se pudo preparar la prueba. Inténtalo de nuevo." });
+    });
+  recorder.start();
+  window.setTimeout(() => {
+    if (recorder.state !== "inactive") recorder.stop();
+  }, TEST_DURATION_MS);
+}
+
+// ── Toma: voz + karaoke ─────────────────────────────────────────────────
+
+function startTake(videoId: string | null, startSecond: number): void {
+  if (recording) return;
+  if (!micStream) {
+    send({ target: "content", type: "take:error", message: "Elige una entrada de audio antes de grabar." });
+    return;
+  }
+  if (!tabStream) {
+    send({
+      target: "content",
+      type: "take:error",
+      message: "El karaoke no está conectado. Pulsa el icono de Repertorio Vocal en la barra de Chrome.",
+    });
+    return;
+  }
+  stopPlayback(true);
+  const voice = createRecorder(micStream);
+  const track = createRecorder(tabStream);
+  const voiceDone = collect(voice);
+  const trackDone = collect(track);
+
+  // Arrancan en la misma tarea; se guarda el instante de cada uno para alinearlos al reproducir.
+  const voiceStart = performance.now();
+  voice.start();
+  const trackStart = performance.now();
+  track.start();
+  recording = { voice, track };
+
+  void Promise.all([voiceDone, trackDone])
+    .then(async ([voiceBlob, trackBlob]) => {
+      const [voiceBuffer, trackBuffer] = await Promise.all([decode(voiceBlob), decode(trackBlob)]);
+      lastTake = {
+        voice: voiceBuffer,
+        track: trackBuffer,
+        delays: alignmentDelays(voiceStart, trackStart),
+      };
+      send({
+        target: "content",
+        type: "take:recorded",
+        take: {
+          durationMs: Math.max(voiceBuffer.duration, trackBuffer.duration) * 1000,
+          videoId,
+          startSecond,
+        },
+      });
+    })
+    .catch(() => {
+      send({ target: "content", type: "take:error", message: "No se pudo preparar la toma. Vuelve a grabarla." });
+    });
+}
+
+function stopTake(): void {
+  if (!recording) return;
+  const { voice, track } = recording;
+  recording = null;
+  if (voice.state !== "inactive") voice.stop();
+  if (track.state !== "inactive") track.stop();
+}
+
+// ── Reproducción ────────────────────────────────────────────────────────
+
+/** Para lo que suene. Con `notify`, avisa al panel para que su botón vuelva a «Reproducir». */
+function stopPlayback(notify = false): void {
+  if (!playback) return;
+  const { source } = playback;
+  window.clearInterval(playback.timer);
+  playback.nodes.forEach((node) => {
+    node.onended = null;
+    try {
+      node.stop();
+    } catch {
+      // Ya estaba parado.
+    }
+    node.disconnect();
+  });
+  playback = null;
+  if (notify) send({ target: "content", type: "playback:ended", source });
+}
+
+function startSource(context: AudioContext, buffer: AudioBuffer, when: number, gain?: GainNode) {
+  const node = context.createBufferSource();
+  node.buffer = buffer;
+  if (gain) node.connect(gain).connect(context.destination);
+  else node.connect(context.destination);
+  node.start(when);
+  return node;
+}
+
+async function play(source: PlaybackSource, voiceOnly: boolean): Promise<void> {
+  stopPlayback(true);
+  const context = await ensurePlaybackContext();
+  const t0 = context.currentTime + PLAYBACK_LEAD_S;
+  const nodes: AudioBufferSourceNode[] = [];
+  let trackGain: GainNode | null = null;
+  let durationS: number;
+
+  if (source === "test") {
+    if (!testBuffer) return;
+    nodes.push(startSource(context, testBuffer, t0));
+    durationS = testBuffer.duration;
+  } else {
+    if (!lastTake) return;
+    const { voice, track, delays } = lastTake;
+    trackGain = context.createGain();
+    trackGain.gain.value = voiceOnly ? 0 : 1;
+    nodes.push(startSource(context, voice, t0 + delays.voice));
+    nodes.push(startSource(context, track, t0 + delays.track, trackGain));
+    durationS = Math.max(voice.duration + delays.voice, track.duration + delays.track);
+  }
+
+  const timer = window.setInterval(() => {
+    const position = Math.min(Math.max(0, context.currentTime - t0), durationS);
+    send({
+      target: "content",
+      type: "playback:progress",
+      source,
+      positionMs: position * 1000,
+      durationMs: durationS * 1000,
+    });
+  }, PROGRESS_INTERVAL_MS);
+
+  let pending = nodes.length;
+  nodes.forEach((node) => {
+    node.onended = () => {
+      pending -= 1;
+      if (pending === 0) stopPlayback(true);
+    };
+  });
+
+  playback = { source, nodes, trackGain, timer };
+}
+
+function setVoiceOnly(voiceOnly: boolean): void {
+  if (playback?.trackGain) playback.trackGain.gain.value = voiceOnly ? 0 : 1;
+}
+
+// ── Mensajes ────────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message: unknown) => {
   if (!isMessageFor(message, "offscreen")) return;
   switch (message.type) {
     case "mic:start":
     case "mic:refresh":
-      void listInputs();
+      void listDevices();
       break;
     case "mic:select":
       void selectInput(message.deviceId);
@@ -194,14 +423,35 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
     case "capture:stop":
       stopCapture();
       break;
+    case "output:select":
+      void ensurePlaybackContext().then(() => applyOutput(message.deviceId));
+      break;
+    case "take:start":
+      startTake(message.videoId, message.startSecond);
+      break;
+    case "take:stop":
+      stopTake();
+      break;
+    case "playback:play":
+      void play(message.source, message.voiceOnly);
+      break;
+    case "playback:voice-only":
+      setVoiceOnly(message.voiceOnly);
+      break;
+    case "playback:stop":
+      stopPlayback(true);
+      break;
   }
 });
 
 navigator.mediaDevices.addEventListener("devicechange", () => {
-  void listInputs();
+  void listDevices();
 });
 
 window.addEventListener("pagehide", () => {
+  stopTake();
+  stopPlayback();
   stopInput();
   stopCapture();
+  void playbackContext?.close();
 });

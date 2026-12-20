@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inputLabel, pickDevice, type AudioInput } from "./devices";
+import { deviceLabel, pickDevice, type AudioInput, type AudioOutput } from "./devices";
 
-const DEFAULT: AudioInput = { deviceId: "default", label: "Predeterminado - Micrófono del portátil" };
-const LAPTOP: AudioInput = { deviceId: "a1", label: "Micrófono del portátil" };
-const FOCUSRITE: AudioInput = { deviceId: "b2", label: "Focusrite USB Audio" };
+const DEFAULT: AudioInput = { deviceId: "default", label: "Predeterminado - Micrófono del portátil", groupId: "g0" };
+const LAPTOP: AudioInput = { deviceId: "a1", label: "Micrófono del portátil", groupId: "g1" };
+const FOCUSRITE: AudioInput = { deviceId: "b2", label: "Focusrite USB Audio", groupId: "g2" };
 
 describe("pickDevice", () => {
   it("sin nada guardado usa la predeterminada", () => {
@@ -43,9 +43,20 @@ describe("pickDevice", () => {
   });
 });
 
-describe("inputLabel", () => {
-  it("da un nombre a las entradas sin etiqueta", () => {
-    expect(inputLabel({ deviceId: "x", label: "" })).toBe("Entrada sin nombre");
-    expect(inputLabel(FOCUSRITE)).toBe("Focusrite USB Audio");
+describe("pickDevice con salidas", () => {
+  const SPEAKERS: AudioOutput = { deviceId: "s1", label: "Altavoces", groupId: "g9" };
+
+  it("habla de «salida» en sus avisos", () => {
+    expect(pickDevice({ deviceId: "x", label: "Auriculares" }, [SPEAKERS], "salida").notice).toBe(
+      "No encontramos «Auriculares». Usamos la salida predeterminada.",
+    );
+    expect(pickDevice(null, [], "salida").notice).toMatch(/salida de audio/);
+  });
+});
+
+describe("deviceLabel", () => {
+  it("da un nombre a los dispositivos sin etiqueta", () => {
+    expect(deviceLabel({ label: "" })).toBe("Dispositivo sin nombre");
+    expect(deviceLabel(FOCUSRITE)).toBe("Focusrite USB Audio");
   });
 });
