@@ -1,5 +1,5 @@
 // Acceso mínimo al <video> de YouTube para la toma (SPEC-03 §4): leer el video y el segundo,
-// ponerlo al principio, darle a play y saber cuándo termina. Nada más de la página.
+// ponerlo al principio, darle a play o pausa y saber cuándo termina o se pausa. Nada más de la página.
 import { videoIdFromUrl } from "@/lib/youtube-page";
 
 export function findVideo(): HTMLVideoElement | null {
@@ -27,6 +27,25 @@ export function playVideo(): void {
 
 export function pauseVideo(): void {
   findVideo()?.pause();
+}
+
+/**
+ * Avisa cuando alguien pausa o reanuda el video desde YouTube (clic en el video, barra espaciadora).
+ * Devuelve la función para dejar de escuchar.
+ */
+export function onVideoPlayPause(onPause: () => void, onPlay: () => void): () => void {
+  const video = findVideo();
+  if (!video) return () => undefined;
+  const pause = () => {
+    // Al terminar, el video también emite «pause»: de eso se encarga onVideoEnded.
+    if (!video.ended) onPause();
+  };
+  video.addEventListener("pause", pause);
+  video.addEventListener("play", onPlay);
+  return () => {
+    video.removeEventListener("pause", pause);
+    video.removeEventListener("play", onPlay);
+  };
 }
 
 /** Avisa cuando el video termina; devuelve la función para dejar de escuchar. */

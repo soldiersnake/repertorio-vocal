@@ -103,8 +103,9 @@ Flujo:
 1. Pulsar «Grabar toma» → si «desde el principio», el panel pone el video en 0 y en pausa.
 2. Cuenta atrás **3-2-1** visible en el panel (cancelable con «Cancelar»).
 3. Al llegar a 0: el panel da play al video **y** pide al offscreen iniciar los dos `MediaRecorder` (orden: grabadores primero, play inmediatamente después).
-4. Durante la toma: botón «Detener», cronómetro `mm:ss` en cifras tabulares, vúmetro activo. El video puede pausarse: la grabación **sigue** (es un ensayo).
-5. Fin: «Detener», evento `ended` del video, o navegación a otro video / cerrar el panel (en estos dos últimos casos la toma se conserva igual que con «Detener»).
+4. Durante la toma: botones «Pausar» y «Detener», cronómetro `mm:ss` en cifras tabulares (cuenta solo el tiempo grabado), vúmetro activo.
+   - **Pausa** *(añadido el 23-12-2026 tras probar el paso 1)*: «Pausar» pausa a la vez el video y los dos grabadores (`MediaRecorder.pause()` en la misma tarea, así siguen alineados); «Reanudar» vuelve a dar play al video y reanuda los grabadores. Pausar o reanudar el video desde YouTube (clic en el video, barra espaciadora) hace lo mismo con la grabación, para que video y toma vayan siempre a la par.
+5. Fin: «Detener» (que además **pausa el video**), evento `ended` del video, o navegación a otro video / cerrar el panel (en estos dos últimos casos la toma se conserva igual que con «Detener»). Se puede detener estando en pausa.
 6. El offscreen devuelve la toma al panel como metadatos (`duración`, `videoId`, `segundoInicial`, tipos MIME, marcas de inicio de cada grabador). El audio **se queda en el offscreen** (en memoria), no viaja al panel.
 
 Formato: `audio/webm;codecs=opus` (fallback según `isTypeSupported`), voz en mono, karaoke en estéreo.
@@ -143,7 +144,8 @@ Se mantiene, pero se reproduce en el offscreen por la salida elegida, con los mi
 - [ ] Entrada y salida se recuerdan tras recargar; si una se desconecta, aviso y vuelta a la predeterminada.
 - [ ] Sin auriculares marcados, «Grabar toma» está deshabilitado.
 - [ ] Una toma de al menos 1 minuto se escucha con voz y karaoke **alineados a oído** (desfase no perceptible o < 100 ms); «Solo mi voz» funciona en caliente.
-- [ ] La toma se detiene con «Detener», al terminar el video y al navegar a otro video, conservando lo grabado.
+- [ ] La toma se detiene con «Detener», al terminar el video y al navegar a otro video, conservando lo grabado; «Detener» deja el video en pausa.
+- [ ] «Pausar»/«Reanudar» pausan y reanudan video y grabación a la vez (también si se pausa desde YouTube); la toma resultante no incluye las pausas y sigue alineada.
 - [ ] El aviso Bluetooth aparece con unos auriculares Bluetooth como entrada y salida, y no con la Focusrite.
 - [ ] Ningún audio sale del ordenador (D-53); permisos: solo los de §5.1 (D-51).
 - [ ] `cd extension && npm run check` en verde; `npm run check` de la raíz en verde.

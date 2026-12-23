@@ -21,7 +21,9 @@ export function alignmentDelays(voiceStartMs: number, trackStartMs: number): { v
 export type TakePhase =
   | { name: "idle" }
   | { name: "counting"; secondsLeft: number }
-  | { name: "recording"; startedAt: number }
+  /** `elapsedMs`: lo grabado antes de la última reanudación; `startedAt`: cuándo se reanudó. */
+  | { name: "recording"; startedAt: number; elapsedMs: number }
+  | { name: "paused"; elapsedMs: number }
   | { name: "processing" };
 
 export type TakeEvent =
@@ -29,11 +31,20 @@ export type TakeEvent =
   | { type: "tick" }
   | { type: "cancel" }
   | { type: "start"; now: number }
+  | { type: "pause"; now: number }
+  | { type: "resume"; now: number }
   | { type: "stop" }
   | { type: "recorded" }
   | { type: "failed" };
 
-/** Estados de la grabación de una toma: espera → cuenta atrás → grabando → procesando → espera. */
+/** Tiempo grabado de la toma, sin contar las pausas. */
+export function takeElapsedMs(state: TakePhase, now: number): number {
+  if (state.name === "recording") return state.elapsedMs + Math.max(0, now - state.startedAt);
+  if (state.name === "paused") return state.elapsedMs;
+  return 0;
+}
+
+/** Estados de una toma: espera → cuenta atrás → grabando ⇄ en pausa → procesando → espera. */
 export function takeReducer(state: TakePhase, event: TakeEvent): TakePhase {
   switch (state.name) {
     case "idle":
@@ -43,9 +54,15 @@ export function takeReducer(state: TakePhase, event: TakeEvent): TakePhase {
       if (event.type === "tick") {
         return state.secondsLeft > 1 ? { name: "counting", secondsLeft: state.secondsLeft - 1 } : state;
       }
-      if (event.type === "start") return { name: "recording", startedAt: event.now };
+      if (event.type === "start") return { name: "recording", startedAt: event.now, elapsedMs: 0 };
       return state;
     case "recording":
+      if (event.type === "pause") return { name: "paused", elapsedMs: takeElapsedMs(state, event.now) };
+      if (event.type === "stop") return { name: "processing" };
+      if (event.type === "failed") return { name: "idle" };
+      return state;
+    case "paused":
+      if (event.type === "resume") return { name: "recording", startedAt: event.now, elapsedMs: state.elapsedMs };
       if (event.type === "stop") return { name: "processing" };
       if (event.type === "failed") return { name: "idle" };
       return state;

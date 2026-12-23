@@ -33,6 +33,8 @@ export type OffscreenMessage = Base<"offscreen"> &
     | { type: "capture:stop" }
     | { type: "output:select"; deviceId: string }
     | { type: "take:start"; videoId: string | null; startSecond: number }
+    | { type: "take:pause" }
+    | { type: "take:resume" }
     | { type: "take:stop" }
     | { type: "playback:play"; source: PlaybackSource; voiceOnly: boolean }
     | { type: "playback:voice-only"; voiceOnly: boolean }
@@ -70,6 +72,8 @@ const TYPES: Record<Target, readonly string[]> = {
     "capture:stop",
     "output:select",
     "take:start",
+    "take:pause",
+    "take:resume",
     "take:stop",
     "playback:play",
     "playback:voice-only",

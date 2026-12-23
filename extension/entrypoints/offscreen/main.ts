@@ -317,6 +317,21 @@ function startTake(videoId: string | null, startSecond: number): void {
     });
 }
 
+/** Pausa y reanuda los dos grabadores en la misma tarea, así siguen alineados. */
+function pauseTake(): void {
+  if (!recording) return;
+  const { voice, track } = recording;
+  if (voice.state === "recording") voice.pause();
+  if (track.state === "recording") track.pause();
+}
+
+function resumeTake(): void {
+  if (!recording) return;
+  const { voice, track } = recording;
+  if (voice.state === "paused") voice.resume();
+  if (track.state === "paused") track.resume();
+}
+
 function stopTake(): void {
   if (!recording) return;
   const { voice, track } = recording;
@@ -428,6 +443,12 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       break;
     case "take:start":
       startTake(message.videoId, message.startSecond);
+      break;
+    case "take:pause":
+      pauseTake();
+      break;
+    case "take:resume":
+      resumeTake();
       break;
     case "take:stop":
       stopTake();

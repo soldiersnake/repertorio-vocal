@@ -1,10 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Circle, Square, X } from "lucide-react";
+import { Circle, Pause, Play, Square, X } from "lucide-react";
 import { isMessageFor, type TakeInfo } from "@/lib/messages";
-import { formatDuration, takeReducer } from "@/lib/take";
+import { formatDuration, takeElapsedMs, takeReducer, type TakePhase } from "@/lib/take";
 import { send } from "./messaging";
 import { PlaybackControls } from "./PlaybackControls";
-import { currentVideoId, onVideoEnded, pauseVideo, playVideo, prepareVideo } from "./youtube-video";
+import { currentVideoId, onVideoEnded, onVideoPlayPause, pauseVideo, playVideo, prepareVideo } from "./youtube-video";
 
 const COUNTDOWN_SECONDS = 3;
 
@@ -26,6 +26,10 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
   const [voiceOnly, setVoiceOnly] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const startSecondRef = useRef(0);
+  const phaseRef = useRef<TakePhase>(phase);
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const busy = phase.name !== "idle";
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
@@ -79,22 +83,38 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  // Durante la toma: cronómetro, fin del video y navegación a otro video.
+  const active = phase.name === "recording" || phase.name === "paused";
+
+  // Durante la toma: cronómetro, fin del video, navegación a otro video y pausas hechas desde YouTube
+  // (clic en el video o barra espaciadora), para que video y grabación vayan siempre a la par.
   useEffect(() => {
-    if (phase.name !== "recording") return;
-    const stop = () => {
+    if (!active) return;
+    const stopOnLeave = () => {
       send({ target: "offscreen", type: "take:stop" });
       dispatch({ type: "stop" });
     };
     const tick = window.setInterval(() => setNow(Date.now()), 500);
-    const offEnded = onVideoEnded(stop);
-    window.addEventListener("yt-navigate-start", stop);
+    const offEnded = onVideoEnded(stopOnLeave);
+    const offPlayPause = onVideoPlayPause(
+      () => {
+        if (phaseRef.current.name !== "recording") return;
+        send({ target: "offscreen", type: "take:pause" });
+        dispatch({ type: "pause", now: Date.now() });
+      },
+      () => {
+        if (phaseRef.current.name !== "paused") return;
+        send({ target: "offscreen", type: "take:resume" });
+        dispatch({ type: "resume", now: Date.now() });
+      },
+    );
+    window.addEventListener("yt-navigate-start", stopOnLeave);
     return () => {
       window.clearInterval(tick);
       offEnded();
-      window.removeEventListener("yt-navigate-start", stop);
+      offPlayPause();
+      window.removeEventListener("yt-navigate-start", stopOnLeave);
     };
-  }, [phase]);
+  }, [active]);
 
   function arm() {
     setError(null);
@@ -104,9 +124,22 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
     dispatch({ type: "arm", seconds: COUNTDOWN_SECONDS });
   }
 
+  function pause() {
+    send({ target: "offscreen", type: "take:pause" });
+    dispatch({ type: "pause", now: Date.now() });
+    pauseVideo();
+  }
+
+  function resume() {
+    send({ target: "offscreen", type: "take:resume" });
+    dispatch({ type: "resume", now: Date.now() });
+    playVideo();
+  }
+
   function stop() {
     send({ target: "offscreen", type: "take:stop" });
     dispatch({ type: "stop" });
+    pauseVideo();
   }
 
   function playTake() {
@@ -153,16 +186,36 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
         </div>
       ) : null}
 
-      {phase.name === "recording" ? (
+      {active ? (
         <div className="recording">
-          <p className="rec-time" aria-live="off">
-            <span className="rec-dot-live" aria-hidden />
-            Grabando · <span className="mono">{formatDuration(now - phase.startedAt)}</span>
-          </p>
-          <button type="button" className="primary" onClick={stop}>
-            <Square aria-hidden size={16} strokeWidth={1.75} />
-            Detener
-          </button>
+          {phase.name === "recording" ? (
+            <p className="rec-time" aria-live="off">
+              <span className="rec-dot-live" aria-hidden />
+              Grabando · <span className="mono">{formatDuration(takeElapsedMs(phase, now))}</span>
+            </p>
+          ) : (
+            <p className="rec-time" role="status">
+              <Pause aria-hidden size={14} strokeWidth={1.75} />
+              En pausa · <span className="mono">{formatDuration(takeElapsedMs(phase, now))}</span>
+            </p>
+          )}
+          <div className="take-actions">
+            {phase.name === "recording" ? (
+              <button type="button" className="secondary" onClick={pause}>
+                <Pause aria-hidden size={16} strokeWidth={1.75} />
+                Pausar
+              </button>
+            ) : (
+              <button type="button" className="secondary" onClick={resume}>
+                <Play aria-hidden size={16} strokeWidth={1.75} />
+                Reanudar
+              </button>
+            )}
+            <button type="button" className="primary" onClick={stop}>
+              <Square aria-hidden size={16} strokeWidth={1.75} />
+              Detener
+            </button>
+          </div>
         </div>
       ) : null}
 
