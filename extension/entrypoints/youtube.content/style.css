@@ -112,6 +112,11 @@ input {
   gap: 8px;
 }
 
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .panel-header h2 {
   margin: 0;
   font-size: var(--text-title);
@@ -367,6 +372,40 @@ select:hover {
 .col-config {
   padding-left: 24px;
   border-left: 1px solid var(--line);
+}
+
+/* Vista reducida: lo justo para grabar y ver la lista de YouTube al lado. */
+.panel.panel--compact {
+  width: 320px;
+  gap: 16px;
+  padding: 16px;
+}
+
+.panel--compact .full-only {
+  display: none;
+}
+
+.panel--compact .panel-header h2 {
+  font-size: var(--text-body);
+}
+
+.panel--compact .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.panel--compact .columns {
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.panel--compact .col {
+  gap: 12px;
+}
+
+.panel--compact .col-config {
+  padding: 0;
+  border: 0;
 }
 
 /* Pantallas estrechas: una sola columna, como antes. */

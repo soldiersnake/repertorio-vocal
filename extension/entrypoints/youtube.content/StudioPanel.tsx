@@ -6,7 +6,15 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { Headphones, Loader2, Mic, PlugZap, X } from "lucide-react";
+import {
+  Headphones,
+  Loader2,
+  Maximize2,
+  Mic,
+  Minimize2,
+  PlugZap,
+  X,
+} from "lucide-react";
 import {
   decayPeak,
   levelHint,
@@ -102,6 +110,8 @@ export function StudioPanel({ onClosed }: PanelProps) {
     message: string | null;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Vista reducida: solo grabar/pausar/detener, la última toma y el nivel. Se recuerda.
+  const [compact, setCompact] = useState(false);
 
   const close = useCallback(() => {
     studioState.setOpen(false);
@@ -157,6 +167,9 @@ export function StudioPanel({ onClosed }: PanelProps) {
       .then((stored) => {
         setHeadphones(stored[STORAGE.headphonesConfirmed] === true);
       });
+    void chrome.storage.local.get(STORAGE.studioCompact).then((stored) => {
+      setCompact(stored[STORAGE.studioCompact] === true);
+    });
     return () => send({ target: "background", type: "studio:close" });
   }, []);
 
@@ -243,9 +256,15 @@ export function StudioPanel({ onClosed }: PanelProps) {
         ? "Elige una entrada de audio."
         : null;
 
+  function toggleCompact() {
+    const next = !compact;
+    setCompact(next);
+    void chrome.storage.local.set({ [STORAGE.studioCompact]: next });
+  }
+
   return (
     <section
-      className="panel"
+      className={compact ? "panel panel--compact" : "panel"}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
@@ -257,20 +276,39 @@ export function StudioPanel({ onClosed }: PanelProps) {
         <h2 id={titleId} ref={titleRef} tabIndex={-1}>
           Estudio
         </h2>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Cerrar Estudio"
-          onClick={close}
-          disabled={busy}
-        >
-          <X aria-hidden size={20} strokeWidth={1.75} />
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={compact ? "Ampliar Estudio" : "Reducir Estudio"}
+            title={compact ? "Ampliar" : "Reducir"}
+            aria-pressed={compact}
+            onClick={toggleCompact}
+          >
+            {compact ? (
+              <Maximize2 aria-hidden size={18} strokeWidth={1.75} />
+            ) : (
+              <Minimize2 aria-hidden size={18} strokeWidth={1.75} />
+            )}
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cerrar Estudio"
+            title="Cerrar"
+            onClick={close}
+            disabled={busy}
+          >
+            <X aria-hidden size={20} strokeWidth={1.75} />
+          </button>
+        </div>
       </header>
 
       {capture ? (
         <p
-          className={captureOn ? "capture capture--ok" : "capture capture--off"}
+          className={
+            captureOn ? "capture capture--ok full-only" : "capture capture--off"
+          }
           role="status"
         >
           <PlugZap aria-hidden size={18} strokeWidth={1.75} />
@@ -305,8 +343,8 @@ export function StudioPanel({ onClosed }: PanelProps) {
       ) : (
         <div className="columns">
           <div className="col">
-            <h3 className="group-title">Grabar</h3>
-            <div className="field">
+            <h3 className="group-title full-only">Grabar</h3>
+            <div className="field full-only">
               <div className="check">
                 <input
                   id={headphonesId}
@@ -335,23 +373,25 @@ export function StudioPanel({ onClosed }: PanelProps) {
           </div>
 
           <div className="col col-config">
-            <h3 className="group-title">Configuración de audio</h3>
+            <h3 className="group-title full-only">Configuración de audio</h3>
 
-            <DeviceSelect
-              label="Entrada de audio"
-              devices={input.devices}
-              selectedId={input.selectedId}
-              notice={input.notice}
-              disabled={busy}
-              onSelect={(device) => {
-                setInput((prev) => ({ ...prev, notice: null }));
-                saveDevice(STORAGE.audioInput, device);
-                selectInput(device);
-              }}
-              onRefresh={() =>
-                send({ target: "offscreen", type: "mic:refresh" })
-              }
-            />
+            <div className="full-only">
+              <DeviceSelect
+                label="Entrada de audio"
+                devices={input.devices}
+                selectedId={input.selectedId}
+                notice={input.notice}
+                disabled={busy}
+                onSelect={(device) => {
+                  setInput((prev) => ({ ...prev, notice: null }));
+                  saveDevice(STORAGE.audioInput, device);
+                  selectInput(device);
+                }}
+                onRefresh={() =>
+                  send({ target: "offscreen", type: "mic:refresh" })
+                }
+              />
+            </div>
 
             <div className="field">
               <span className="label" id={meterLabelId}>
@@ -379,41 +419,45 @@ export function StudioPanel({ onClosed }: PanelProps) {
                   style={{ left: `${peakMark * 100}%` }}
                 />
               </div>
-              <p className="caption hint" aria-live="polite">
+              <p className="caption hint full-only" aria-live="polite">
                 {hint ? HINTS[hint] : ""}
               </p>
             </div>
 
             {output.devices ? (
-              <DeviceSelect
-                label="Salida de audio"
-                devices={output.devices}
-                selectedId={output.selectedId}
-                notice={output.notice}
-                help={OUTPUT_HELP}
-                disabled={busy}
-                onSelect={(device) => {
-                  setOutput((prev) => ({ ...prev, notice: null }));
-                  saveDevice(STORAGE.audioOutput, device);
-                  selectOutput(device);
-                }}
-                onRefresh={() =>
-                  send({ target: "offscreen", type: "mic:refresh" })
-                }
-              />
+              <div className="full-only">
+                <DeviceSelect
+                  label="Salida de audio"
+                  devices={output.devices}
+                  selectedId={output.selectedId}
+                  notice={output.notice}
+                  help={OUTPUT_HELP}
+                  disabled={busy}
+                  onSelect={(device) => {
+                    setOutput((prev) => ({ ...prev, notice: null }));
+                    saveDevice(STORAGE.audioOutput, device);
+                    selectOutput(device);
+                  }}
+                  onRefresh={() =>
+                    send({ target: "offscreen", type: "mic:refresh" })
+                  }
+                />
+              </div>
             ) : null}
 
             {bluetooth ? (
-              <p className="caption notice" role="status">
+              <p className="caption notice full-only" role="status">
                 {BLUETOOTH_NOTICE}
               </p>
             ) : null}
 
             {!busy ? (
-              <MicTest
-                enabled={headphones && input.selectedId !== null}
-                headphones={headphones}
-              />
+              <div className="full-only">
+                <MicTest
+                  enabled={headphones && input.selectedId !== null}
+                  headphones={headphones}
+                />
+              </div>
             ) : null}
           </div>
         </div>

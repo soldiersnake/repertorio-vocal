@@ -1,10 +1,22 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Circle, Pause, Play, Square, X } from "lucide-react";
 import { isMessageFor, type TakeInfo } from "@/lib/messages";
-import { formatDuration, takeElapsedMs, takeReducer, type TakePhase } from "@/lib/take";
+import {
+  formatDuration,
+  takeElapsedMs,
+  takeReducer,
+  type TakePhase,
+} from "@/lib/take";
 import { send } from "./messaging";
 import { PlaybackControls } from "./PlaybackControls";
-import { currentVideoId, onVideoEnded, onVideoPlayPause, pauseVideo, playVideo, prepareVideo } from "./youtube-video";
+import {
+  currentVideoId,
+  onVideoEnded,
+  onVideoPlayPause,
+  pauseVideo,
+  playVideo,
+  prepareVideo,
+} from "./youtube-video";
 
 const COUNTDOWN_SECONDS = 3;
 
@@ -16,7 +28,11 @@ type TakeSectionProps = {
 };
 
 /** Grabar una toma (voz + karaoke por separado) y escucharla (SPEC-03 §5.5–5.6). */
-export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSectionProps) {
+export function TakeSection({
+  canRecord,
+  disabledReason,
+  onBusyChange,
+}: TakeSectionProps) {
   const [phase, dispatch] = useReducer(takeReducer, { name: "idle" });
   const [fromStart, setFromStart] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -145,19 +161,28 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
   function playTake() {
     pauseVideo(); // Que el karaoke en vivo no se superponga a la toma.
     setPlaying(true);
-    send({ target: "offscreen", type: "playback:play", source: "take", voiceOnly });
+    send({
+      target: "offscreen",
+      type: "playback:play",
+      source: "take",
+      voiceOnly,
+    });
   }
 
   function toggleVoiceOnly(checked: boolean) {
     setVoiceOnly(checked);
-    send({ target: "offscreen", type: "playback:voice-only", voiceOnly: checked });
+    send({
+      target: "offscreen",
+      type: "playback:voice-only",
+      voiceOnly: checked,
+    });
   }
 
   return (
     <section className="take" aria-label="Toma">
       {phase.name === "idle" ? (
         <>
-          <div className="check">
+          <div className="check full-only">
             <input
               id="rv-from-start"
               type="checkbox"
@@ -166,11 +191,23 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
             />
             <label htmlFor="rv-from-start">Empezar desde el principio</label>
           </div>
-          <button type="button" className="primary record" disabled={!canRecord} onClick={arm}>
-            <Circle aria-hidden size={16} strokeWidth={1.75} className="rec-dot" />
+          <button
+            type="button"
+            className="primary record"
+            disabled={!canRecord}
+            onClick={arm}
+          >
+            <Circle
+              aria-hidden
+              size={16}
+              strokeWidth={1.75}
+              className="rec-dot"
+            />
             Grabar toma
           </button>
-          {!canRecord && disabledReason ? <p className="caption">{disabledReason}</p> : null}
+          {!canRecord && disabledReason ? (
+            <p className="caption">{disabledReason}</p>
+          ) : null}
         </>
       ) : null}
 
@@ -179,7 +216,11 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
           <p className="countdown-number" aria-live="assertive">
             {phase.secondsLeft}
           </p>
-          <button type="button" className="secondary" onClick={() => dispatch({ type: "cancel" })}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => dispatch({ type: "cancel" })}
+          >
             <X aria-hidden size={18} strokeWidth={1.75} />
             Cancelar
           </button>
@@ -191,12 +232,18 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
           {phase.name === "recording" ? (
             <p className="rec-time" aria-live="off">
               <span className="rec-dot-live" aria-hidden />
-              Grabando · <span className="mono">{formatDuration(takeElapsedMs(phase, now))}</span>
+              Grabando ·{" "}
+              <span className="mono">
+                {formatDuration(takeElapsedMs(phase, now))}
+              </span>
             </p>
           ) : (
             <p className="rec-time" role="status">
               <Pause aria-hidden size={14} strokeWidth={1.75} />
-              En pausa · <span className="mono">{formatDuration(takeElapsedMs(phase, now))}</span>
+              En pausa ·{" "}
+              <span className="mono">
+                {formatDuration(takeElapsedMs(phase, now))}
+              </span>
             </p>
           )}
           <div className="take-actions">
@@ -234,7 +281,8 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
       {take && phase.name === "idle" ? (
         <div className="last-take">
           <p className="label">
-            Última toma · <span className="mono">{formatDuration(take.durationMs)}</span>
+            Última toma ·{" "}
+            <span className="mono">{formatDuration(take.durationMs)}</span>
           </p>
           <PlaybackControls
             label="la última toma"
@@ -253,7 +301,10 @@ export function TakeSection({ canRecord, disabledReason, onBusyChange }: TakeSec
             />
             <label htmlFor="rv-voice-only">Solo mi voz</label>
           </div>
-          <p className="caption">La toma se borra al cerrar el panel. Guardar tomas llega en la próxima versión.</p>
+          <p className="caption full-only">
+            La toma se borra al cerrar el panel. Guardar tomas llega en la
+            próxima versión.
+          </p>
         </div>
       ) : null}
     </section>

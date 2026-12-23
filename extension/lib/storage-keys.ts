@@ -4,6 +4,8 @@ export const STORAGE = {
   audioInput: "audioInput",
   /** `storage.local`: salida de audio elegida `{ deviceId, label }` (D12). */
   audioOutput: "audioOutput",
+  /** `storage.local`: el Estudio se muestra en vista reducida. */
+  studioCompact: "studioCompact",
   /** `storage.session`: el usuario confirmó que usa auriculares. */
   headphonesConfirmed: "headphonesConfirmed",
   /** `storage.session`: pestaña con el Estudio abierto. */
