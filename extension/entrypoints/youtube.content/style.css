@@ -82,7 +82,8 @@ input {
   top: 72px;
   right: 16px;
   z-index: 2147483001;
-  width: 320px;
+  width: 600px;
+  max-width: calc(100vw - 32px);
   max-height: calc(100vh - 96px);
   overflow-y: auto;
   display: flex;
@@ -344,11 +345,46 @@ select:hover {
 
 .group-title {
   margin: 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
   font-size: var(--text-small);
   font-weight: 600;
   color: var(--fg-muted);
+}
+
+/* Dos columnas: grabar a la izquierda, configuración de audio a la derecha. */
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.col-config {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+
+/* Pantallas estrechas: una sola columna, como antes. */
+@media (max-width: 1100px) {
+  .panel {
+    width: 360px;
+  }
+
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .col-config {
+    padding-left: 0;
+    padding-top: 20px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
 }
 
 .record .rec-dot {

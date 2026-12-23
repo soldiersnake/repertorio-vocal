@@ -107,9 +107,28 @@ async function applyOutput(deviceId: string): Promise<void> {
   }
 }
 
+/**
+ * La salida desapareció (auriculares desconectados, Bluetooth que cambia de modo): Chrome deja el
+ * contexto muerto. Se crea otro en la misma salida y el karaoke en vivo vuelve a sonar.
+ */
+function onPlaybackDeviceError(): void {
+  stopPlayback(true);
+  tabSource?.disconnect();
+  tabSource = null;
+  const dead = playbackContext;
+  playbackContext = null;
+  void dead?.close().catch(() => undefined);
+  void ensurePlaybackContext().then((context) => {
+    if (!tabStream || tabSource) return;
+    tabSource = context.createMediaStreamSource(tabStream);
+    tabSource.connect(context.destination);
+  });
+}
+
 async function ensurePlaybackContext(): Promise<AudioContext> {
   if (!playbackContext) {
     playbackContext = new AudioContext();
+    playbackContext.addEventListener("error", onPlaybackDeviceError);
     if (outputDeviceId) await applyOutput(outputDeviceId);
   }
   if (playbackContext.state === "suspended") await playbackContext.resume();
