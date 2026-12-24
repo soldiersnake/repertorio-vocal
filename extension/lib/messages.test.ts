@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMessageFor, micErrorMessage } from "./messages";
+import { isMessageFor, micErrorMessage, SHORTCUT_COMMANDS } from "./messages";
 
 describe("isMessageFor", () => {
   it("acepta mensajes válidos para su destino", () => {
@@ -78,5 +78,18 @@ describe("micErrorMessage", () => {
     expect(micErrorMessage("NotFoundError")).toMatch(/desconectado/);
     expect(micErrorMessage("NotReadableError")).toMatch(/Otra aplicación/);
     expect(micErrorMessage("CualquierOtro")).toMatch(/Inténtalo de nuevo/);
+  });
+});
+
+describe("atajos de la toma", () => {
+  it("acepta grabar y pausar, rechaza otras acciones", () => {
+    expect(isMessageFor({ target: "content", type: "take:shortcut", action: "record" }, "content")).toBe(true);
+    expect(isMessageFor({ target: "content", type: "take:shortcut", action: "pause" }, "content")).toBe(true);
+    expect(isMessageFor({ target: "content", type: "take:shortcut", action: "borrar" }, "content")).toBe(false);
+  });
+
+  it("cada comando del manifest tiene su acción", () => {
+    expect(SHORTCUT_COMMANDS["take-record"]).toBe("record");
+    expect(SHORTCUT_COMMANDS["take-pause"]).toBe("pause");
   });
 });

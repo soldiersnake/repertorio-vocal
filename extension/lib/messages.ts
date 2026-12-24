@@ -52,6 +52,7 @@ export type ContentMessage = Base<"content"> &
     | { type: "mic:permission-needed" }
     | { type: "studio:closed" }
     | { type: "action:toggle" }
+    | { type: "take:shortcut"; action: ShortcutAction }
     | { type: "capture:status"; state: CaptureState; message: string | null }
     | { type: "take:recorded"; take: TakeInfo }
     | { type: "take:error"; message: string }
@@ -60,6 +61,15 @@ export type ContentMessage = Base<"content"> &
   );
 
 export type StudioMessage = BackgroundMessage | OffscreenMessage | ContentMessage;
+
+/** Atajos de teclado de la toma (`chrome.commands`): grabar/detener y pausar/reanudar. */
+export type ShortcutAction = "record" | "pause";
+
+/** Nombre del comando en el manifest → acción de la toma. */
+export const SHORTCUT_COMMANDS: Readonly<Record<string, ShortcutAction>> = {
+  "take-record": "record",
+  "take-pause": "pause",
+};
 
 const TYPES: Record<Target, readonly string[]> = {
   background: ["studio:open", "studio:close", "permission:open", "permission:granted"],
@@ -88,6 +98,7 @@ const TYPES: Record<Target, readonly string[]> = {
     "mic:permission-needed",
     "studio:closed",
     "action:toggle",
+    "take:shortcut",
     "capture:status",
     "take:recorded",
     "take:error",
@@ -161,6 +172,8 @@ export function isMessageFor<T extends Target>(
       return isSource(value.source) && isNumber(value.positionMs) && isNumber(value.durationMs);
     case "playback:ended":
       return isSource(value.source);
+    case "take:shortcut":
+      return value.action === "record" || value.action === "pause";
     default:
       return true;
   }

@@ -26,7 +26,8 @@ Repertorio Vocal: Estudio añade un botón de micrófono a los controles del rep
 • Escucha la toma con el karaoke o solo tu voz.
 • Haz una prueba de micrófono de 5 segundos y escúchate sin los filtros de videollamada del navegador.
 
-Atajo: Alt+Shift+E abre o cierra el Estudio.
+Atajos: Alt+Shift+E abre o cierra el Estudio, Alt+Shift+R graba o detiene la toma y Alt+Shift+P la pausa o reanuda.
+El panel se puede reducir y mover para que no tape tu lista de YouTube.
 
 La extensión recuerda tu entrada y tu salida. El audio nunca sale de tu ordenador: no se envía a ningún servidor.
 

@@ -1,6 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Circle, Pause, Play, Square, X } from "lucide-react";
-import { isMessageFor, type TakeInfo } from "@/lib/messages";
+import {
+  isMessageFor,
+  type ShortcutAction,
+  type TakeInfo,
+} from "@/lib/messages";
 import {
   formatDuration,
   takeElapsedMs,
@@ -50,6 +54,20 @@ export function TakeSection({
   const busy = phase.name !== "idle";
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
+  // Atajos de teclado: grabar/detener y pausar/reanudar según en qué punto esté la toma.
+  // Se guarda en una ref para que el listener de mensajes vea siempre el estado actual.
+  const shortcutRef = useRef<(action: ShortcutAction) => void>(() => undefined);
+  useEffect(() => {
+    shortcutRef.current = (action) => {
+      if (action === "record") {
+        if (phase.name === "idle" && canRecord) arm();
+        else if (phase.name === "counting") dispatch({ type: "cancel" });
+        else if (phase.name === "recording" || phase.name === "paused") stop();
+      } else if (phase.name === "recording") pause();
+      else if (phase.name === "paused") resume();
+    };
+  });
+
   // Mensajes del offscreen sobre la toma y su reproducción.
   useEffect(() => {
     function onMessage(message: unknown) {
@@ -66,6 +84,9 @@ export function TakeSection({
           break;
         case "playback:progress":
           if (message.source === "take") setPositionMs(message.positionMs);
+          break;
+        case "take:shortcut":
+          shortcutRef.current(message.action);
           break;
         case "playback:ended":
           if (message.source === "take") {

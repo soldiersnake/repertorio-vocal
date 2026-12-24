@@ -6,6 +6,8 @@ export const STORAGE = {
   audioOutput: "audioOutput",
   /** `storage.local`: el Estudio se muestra en vista reducida. */
   studioCompact: "studioCompact",
+  /** `storage.local`: posición `{ x, y }` del panel si el usuario lo arrastró. */
+  studioPosition: "studioPosition",
   /** `storage.session`: el usuario confirmó que usa auriculares. */
   headphonesConfirmed: "headphonesConfirmed",
   /** `storage.session`: pestaña con el Estudio abierto. */

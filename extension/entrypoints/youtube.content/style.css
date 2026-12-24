@@ -112,6 +112,16 @@ input {
   gap: 8px;
 }
 
+.drag-handle {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
 .header-actions {
   display: flex;
   gap: 8px;

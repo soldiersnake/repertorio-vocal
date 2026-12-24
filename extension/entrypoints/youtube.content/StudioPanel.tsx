@@ -2,9 +2,12 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
 } from "react";
 import {
   Headphones,
@@ -32,6 +35,7 @@ import {
   type SavedDevice,
 } from "@/lib/devices";
 import { isMessageFor, type CaptureState } from "@/lib/messages";
+import { clampPosition, parsePosition, type Point } from "@/lib/panel-position";
 import { STORAGE } from "@/lib/storage-keys";
 import { DeviceSelect } from "./DeviceSelect";
 import { send } from "./messaging";
@@ -112,6 +116,10 @@ export function StudioPanel({ onClosed }: PanelProps) {
   const [busy, setBusy] = useState(false);
   // Vista reducida: solo grabar/pausar/detener, la última toma y el nivel. Se recuerda.
   const [compact, setCompact] = useState(false);
+  // Posición arrastrada por el usuario; null = esquina superior derecha. Se recuerda.
+  const [position, setPosition] = useState<Point | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{ dx: number; dy: number } | null>(null);
 
   const close = useCallback(() => {
     studioState.setOpen(false);
@@ -167,9 +175,12 @@ export function StudioPanel({ onClosed }: PanelProps) {
       .then((stored) => {
         setHeadphones(stored[STORAGE.headphonesConfirmed] === true);
       });
-    void chrome.storage.local.get(STORAGE.studioCompact).then((stored) => {
-      setCompact(stored[STORAGE.studioCompact] === true);
-    });
+    void chrome.storage.local
+      .get([STORAGE.studioCompact, STORAGE.studioPosition])
+      .then((stored) => {
+        setCompact(stored[STORAGE.studioCompact] === true);
+        setPosition(parsePosition(stored[STORAGE.studioPosition]));
+      });
     return () => send({ target: "background", type: "studio:close" });
   }, []);
 
@@ -256,6 +267,67 @@ export function StudioPanel({ onClosed }: PanelProps) {
         ? "Elige una entrada de audio."
         : null;
 
+  // Que el panel no quede fuera de la ventana al cambiar de tamaño (vista reducida, ventana).
+  const keepInside = useCallback(() => {
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPosition((current) =>
+      current
+        ? clampPosition(current, rect, {
+            width: window.innerWidth,
+            height: window.innerHeight,
+          })
+        : current,
+    );
+  }, []);
+  useLayoutEffect(keepInside, [compact, keepInside]);
+  useEffect(() => {
+    window.addEventListener("resize", keepInside);
+    return () => window.removeEventListener("resize", keepInside);
+  }, [keepInside]);
+
+  function onDragStart(event: PointerEvent<HTMLElement>) {
+    if (event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest("button"))
+      return;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    dragRef.current = {
+      dx: event.clientX - rect.left,
+      dy: event.clientY - rect.top,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function onDragMove(event: PointerEvent<HTMLElement>) {
+    const drag = dragRef.current;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!drag || !rect) return;
+    setPosition(
+      clampPosition(
+        { x: event.clientX - drag.dx, y: event.clientY - drag.dy },
+        rect,
+        { width: window.innerWidth, height: window.innerHeight },
+      ),
+    );
+  }
+
+  function onDragEnd() {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    if (position)
+      void chrome.storage.local.set({ [STORAGE.studioPosition]: position });
+  }
+
+  // Doble clic en la cabecera: vuelve a la esquina de siempre.
+  function resetPosition(event: MouseEvent<HTMLElement>) {
+    if (event.target instanceof Element && event.target.closest("button"))
+      return;
+    setPosition(null);
+    void chrome.storage.local.remove(STORAGE.studioPosition);
+  }
+
   function toggleCompact() {
     const next = !compact;
     setCompact(next);
@@ -264,7 +336,13 @@ export function StudioPanel({ onClosed }: PanelProps) {
 
   return (
     <section
+      ref={panelRef}
       className={compact ? "panel panel--compact" : "panel"}
+      style={
+        position
+          ? { left: position.x, top: position.y, right: "auto" }
+          : undefined
+      }
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
@@ -272,7 +350,15 @@ export function StudioPanel({ onClosed }: PanelProps) {
       onKeyUp={(event) => event.stopPropagation()}
       onKeyPress={(event) => event.stopPropagation()}
     >
-      <header className="panel-header">
+      <header
+        className="panel-header drag-handle"
+        title="Arrastra para mover el Estudio · doble clic para volver a la esquina"
+        onPointerDown={onDragStart}
+        onPointerMove={onDragMove}
+        onPointerUp={onDragEnd}
+        onPointerCancel={onDragEnd}
+        onDoubleClick={resetPosition}
+      >
         <h2 id={titleId} ref={titleRef} tabIndex={-1}>
           Estudio
         </h2>

@@ -129,6 +129,15 @@ Se mantiene, pero se reproduce en el offscreen por la salida elegida, con los mi
 - `PRIVACIDAD.md`: añadir que la extensión **captura el audio de la pestaña de YouTube** solo mientras el Estudio está abierto, para reproducirlo por la salida elegida y grabar la toma; todo queda en el ordenador.
 - `store/FICHA_CHROME_WEB_STORE.md`: justificación del permiso `tabCapture` y descripción actualizada («graba tomas con tu voz y la pista por separado»).
 
+### 5.10 Vista del panel y atajos *(añadido el 23/24-12-2026 tras probarlo en YouTube)*
+
+- **Tamaños en px**: YouTube fija la raíz en 10 px, así que el panel no usa `rem` (todo salía un 37 % más pequeño).
+- **Dos columnas** (600 px): «Grabar» a la izquierda y «Configuración de audio» a la derecha; en ventanas de menos de 1100 px, una columna de 360 px.
+- **Vista reducida** (botón junto a la X, se recuerda en `storage.local`): solo grabar/pausar/detener, la última toma y el nivel; el aviso de karaoke sin conectar se sigue viendo.
+- **Arrastrar el panel** por su cabecera, siempre dentro de la ventana (`lib/panel-position.ts`); la posición se recuerda y el doble clic en la cabecera lo devuelve a la esquina.
+- **Atajos** (`chrome.commands`, cambiables en `chrome://extensions/shortcuts`): **Alt+Shift+R** graba o detiene la toma (cancela la cuenta atrás si la hay) y **Alt+Shift+P** pausa o reanuda. Funcionan con el foco en cualquier parte de la página.
+- Si la salida de audio desaparece (auriculares desconectados), el offscreen recrea el contexto de reproducción y el karaoke vuelve a sonar.
+
 ## 6. Fuera de alcance
 
 - Guardar tomas en el ordenador y la lista de tomas (SPEC-04).
@@ -145,6 +154,8 @@ Se mantiene, pero se reproduce en el offscreen por la salida elegida, con los mi
 - [ ] Sin auriculares marcados, «Grabar toma» está deshabilitado.
 - [ ] Una toma de al menos 1 minuto se escucha con voz y karaoke **alineados a oído** (desfase no perceptible o < 100 ms); «Solo mi voz» funciona en caliente.
 - [ ] La toma se detiene con «Detener», al terminar el video y al navegar a otro video, conservando lo grabado; «Detener» deja el video en pausa.
+- [ ] El panel se lee a tamaño normal en YouTube, se reduce y amplía, se arrastra sin salirse de la ventana y recuerda vista y posición.
+- [ ] Alt+Shift+R graba/detiene y Alt+Shift+P pausa/reanuda la toma con el panel abierto.
 - [ ] «Pausar»/«Reanudar» pausan y reanudan video y grabación a la vez (también si se pausa desde YouTube); la toma resultante no incluye las pausas y sigue alineada.
 - [ ] El aviso Bluetooth aparece con unos auriculares Bluetooth como entrada y salida, y no con la Focusrite.
 - [ ] Ningún audio sale del ordenador (D-53); permisos: solo los de §5.1 (D-51).

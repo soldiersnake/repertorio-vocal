@@ -15,6 +15,14 @@ export default defineConfig({
         suggested_key: { default: "Alt+Shift+E" },
         description: "Abrir o cerrar el Estudio",
       },
+      "take-record": {
+        suggested_key: { default: "Alt+Shift+R" },
+        description: "Grabar o detener la toma",
+      },
+      "take-pause": {
+        suggested_key: { default: "Alt+Shift+P" },
+        description: "Pausar o reanudar la toma",
+      },
     },
     host_permissions: ["https://www.youtube.com/*"],
     minimum_chrome_version: "116",

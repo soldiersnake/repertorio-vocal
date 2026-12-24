@@ -1,4 +1,4 @@
-import { isMessageFor, type StudioMessage } from "@/lib/messages";
+import { isMessageFor, SHORTCUT_COMMANDS, type StudioMessage } from "@/lib/messages";
 import { STORAGE } from "@/lib/storage-keys";
 import { isWatchPage } from "@/lib/youtube-page";
 
@@ -160,6 +160,16 @@ export default defineBackground(() => {
       }
       await sendToTab(tabId, { target: "content", type: "action:toggle" });
     })();
+  });
+
+  // Atajos de la toma (Alt+Shift+R / Alt+Shift+P, cambiables en chrome://extensions/shortcuts):
+  // llegan al panel abierto, esté donde esté el foco de la página.
+  chrome.commands.onCommand.addListener((command) => {
+    const action = SHORTCUT_COMMANDS[command];
+    if (!action) return;
+    void studioTabId().then((tabId) => {
+      if (tabId !== null) void sendToTab(tabId, { target: "content", type: "take:shortcut", action });
+    });
   });
 
   chrome.tabs.onRemoved.addListener((tabId) => {
