@@ -133,6 +133,10 @@ export default defineBackground(() => {
       case "permission:open":
         void chrome.tabs.create({ url: chrome.runtime.getURL("/permiso.html") });
         break;
+      case "download:test":
+        // SPEC-04 Paso 1 (temporal): ¿descarga Chrome desde una pestaña en segundo plano?
+        void chrome.tabs.create({ url: chrome.runtime.getURL("/descargar.html"), active: false });
+        break;
       case "permission:granted":
         void hasOffscreen().then((open) => {
           if (open) void sendToOffscreen({ target: "offscreen", type: "mic:start" });

@@ -1,6 +1,6 @@
 {
   "name": "repertorio-vocal-estudio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Extensión de Repertorio Vocal: graba tu voz mientras ensayas con un karaoke de YouTube.",
   "scripts": {
     "dev": "wxt",
@@ -13,7 +13,9 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "lucide-react": "^1.92.0",
+    "mediabunny": "^1.66.8",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -25,6 +27,7 @@
     "@wxt-dev/module-react": "^1.2.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
     "typescript": "^6.0.3",

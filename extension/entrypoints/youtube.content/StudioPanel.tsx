@@ -545,6 +545,15 @@ export function StudioPanel({ onClosed }: PanelProps) {
                 />
               </div>
             ) : null}
+
+            {/* SPEC-04 Paso 1 (temporal): prueba de descarga desde una pestaña en segundo plano. */}
+            <button
+              type="button"
+              className="secondary full-only"
+              onClick={() => send({ target: "background", type: "download:test" })}
+            >
+              Probar descarga (temporal)
+            </button>
           </div>
         </div>
       )}

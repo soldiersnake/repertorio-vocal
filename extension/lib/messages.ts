@@ -20,6 +20,7 @@ export type BackgroundMessage = Base<"background"> &
     | { type: "studio:close" }
     | { type: "permission:open" }
     | { type: "permission:granted" }
+    | { type: "download:test" }
   );
 
 /** Mensajes que recibe el documento offscreen. */
@@ -72,7 +73,7 @@ export const SHORTCUT_COMMANDS: Readonly<Record<string, ShortcutAction>> = {
 };
 
 const TYPES: Record<Target, readonly string[]> = {
-  background: ["studio:open", "studio:close", "permission:open", "permission:granted"],
+  background: ["studio:open", "studio:close", "permission:open", "permission:granted", "download:test"],
   offscreen: [
     "mic:start",
     "mic:refresh",
