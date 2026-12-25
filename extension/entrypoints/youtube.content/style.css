@@ -384,6 +384,210 @@ select:hover {
   border-left: 1px solid var(--line);
 }
 
+/* Tomas guardadas (SPEC-04). */
+.take-title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.take-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.take-title .mono {
+  flex: none;
+}
+
+.takes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.takes .notice p {
+  margin: 0 0 8px;
+}
+
+.takes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 336px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* Dos líneas: el nombre con todo el ancho; debajo, el estado y los botones a la derecha. */
+.take-row {
+  position: relative;
+  display: flex;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.take-row.selected {
+  border-color: var(--brass);
+  background: var(--surface);
+}
+
+.take-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 8px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.take-main:hover {
+  background: var(--surface-2);
+}
+
+.take-main .take-name {
+  font-size: var(--text-small);
+}
+
+.take-meta {
+  min-height: 28px;
+  padding-right: 136px;
+  display: flex;
+  align-items: center;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.take-tools {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  display: flex;
+  gap: 2px;
+}
+
+.icon-button.small {
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+}
+
+.icon-button.small:hover {
+  border-color: var(--line);
+}
+
+.icon-button.kept {
+  color: var(--brass);
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  min-width: 210px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.menu button {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--surface);
+}
+
+.take-edit,
+.take-confirm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.take-edit input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.take-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.danger {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--danger);
+  color: var(--brass-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.take-confirm-actions .secondary {
+  min-height: 36px;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brass);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* Vista reducida: lo justo para grabar y ver la lista de YouTube al lado. */
 .panel.panel--compact {
   width: 320px;

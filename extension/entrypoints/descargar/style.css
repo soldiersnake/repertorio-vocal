@@ -26,8 +26,8 @@ h1 {
   padding: 10px 20px;
   border: 0;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-fg, #1a1208);
+  background: var(--brass);
+  color: var(--brass-ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

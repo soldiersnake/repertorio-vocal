@@ -1,4 +1,5 @@
 import type { AudioInput, AudioOutput } from "./devices";
+import type { DownloadFormat, TakeSummary } from "./takes";
 
 export type Target = "background" | "offscreen" | "content";
 
@@ -10,8 +11,11 @@ export type CaptureState = "habilitada" | "no-habilitada" | "error";
 /** Qué se reproduce: la prueba de micrófono o la última toma. */
 export type PlaybackSource = "test" | "take";
 
-/** Datos de una toma grabada; el audio se queda en el offscreen. */
-export type TakeInfo = { durationMs: number; videoId: string | null; startSecond: number };
+/** La toma que está lista en el reproductor. `id` null = no se pudo guardar (solo en memoria). */
+export type ReadyTake = { id: string | null; name: string; durationMs: number };
+
+/** Totales de todas las tomas guardadas (SPEC-04 §5.7). */
+export type TakesUsageInfo = { takesCount: number; bytes: number; freeBytes: number | null; expiringSoon: number };
 
 /** Mensajes que recibe el background. */
 export type BackgroundMessage = Base<"background"> &
@@ -20,7 +24,8 @@ export type BackgroundMessage = Base<"background"> &
     | { type: "studio:close" }
     | { type: "permission:open" }
     | { type: "permission:granted" }
-    | { type: "download:test" }
+    | { type: "take:download"; id: string; format: DownloadFormat }
+    | { type: "download:done" }
   );
 
 /** Mensajes que recibe el documento offscreen. */
@@ -33,13 +38,18 @@ export type OffscreenMessage = Base<"offscreen"> &
     | { type: "capture:start"; streamId: string }
     | { type: "capture:stop" }
     | { type: "output:select"; deviceId: string }
-    | { type: "take:start"; videoId: string | null; startSecond: number }
+    | { type: "take:start"; videoId: string | null; videoTitle: string; startSecond: number }
     | { type: "take:pause" }
     | { type: "take:resume" }
     | { type: "take:stop" }
     | { type: "playback:play"; source: PlaybackSource; voiceOnly: boolean }
     | { type: "playback:voice-only"; voiceOnly: boolean }
     | { type: "playback:stop" }
+    | { type: "takes:list"; videoId: string | null }
+    | { type: "take:load"; id: string }
+    | { type: "take:rename"; id: string; name: string }
+    | { type: "take:keep"; id: string; keep: boolean }
+    | { type: "take:delete"; id: string }
   );
 
 /** Mensajes que recibe el panel (content script). */
@@ -55,7 +65,10 @@ export type ContentMessage = Base<"content"> &
     | { type: "action:toggle" }
     | { type: "take:shortcut"; action: ShortcutAction }
     | { type: "capture:status"; state: CaptureState; message: string | null }
-    | { type: "take:recorded"; take: TakeInfo }
+    | { type: "take:ready"; take: ReadyTake }
+    | { type: "take:save-error"; message: string }
+    | { type: "takes:list:result"; videoId: string | null; takes: TakeSummary[]; usage: TakesUsageInfo }
+    | { type: "takes:changed" }
     | { type: "take:error"; message: string }
     | { type: "playback:progress"; source: PlaybackSource; positionMs: number; durationMs: number }
     | { type: "playback:ended"; source: PlaybackSource }
@@ -73,7 +86,7 @@ export const SHORTCUT_COMMANDS: Readonly<Record<string, ShortcutAction>> = {
 };
 
 const TYPES: Record<Target, readonly string[]> = {
-  background: ["studio:open", "studio:close", "permission:open", "permission:granted", "download:test"],
+  background: ["studio:open", "studio:close", "permission:open", "permission:granted", "take:download", "download:done"],
   offscreen: [
     "mic:start",
     "mic:refresh",
@@ -89,6 +102,11 @@ const TYPES: Record<Target, readonly string[]> = {
     "playback:play",
     "playback:voice-only",
     "playback:stop",
+    "takes:list",
+    "take:load",
+    "take:rename",
+    "take:keep",
+    "take:delete",
   ],
   content: [
     "mic:devices",
@@ -101,7 +119,10 @@ const TYPES: Record<Target, readonly string[]> = {
     "action:toggle",
     "take:shortcut",
     "capture:status",
-    "take:recorded",
+    "take:ready",
+    "take:save-error",
+    "takes:list:result",
+    "takes:changed",
     "take:error",
     "playback:progress",
     "playback:ended",
@@ -127,6 +148,22 @@ function isDeviceList(value: unknown): boolean {
 
 const isSource = (value: unknown): boolean => value === "test" || value === "take";
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isVideoId = (value: unknown): boolean => value === null || typeof value === "string";
+const isId = (value: unknown): boolean => typeof value === "string" && value.length > 0;
+
+function isTakeSummary(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isId(value.id) &&
+    typeof value.name === "string" &&
+    isNumber(value.number) &&
+    isNumber(value.createdAt) &&
+    typeof value.keep === "boolean" &&
+    (value.downloadedAt === null || isNumber(value.downloadedAt)) &&
+    isNumber(value.durationMs) &&
+    isNumber(value.bytes)
+  );
+}
 
 /** ¿Es un mensaje de la extensión dirigido a `target`? Comprueba también los campos de cada tipo. */
 export function isMessageFor<T extends Target>(
@@ -157,14 +194,38 @@ export function isMessageFor<T extends Target>(
         (value.message === null || typeof value.message === "string")
       );
     case "take:start":
-      return (value.videoId === null || typeof value.videoId === "string") && isNumber(value.startSecond);
-    case "take:recorded":
+      return isVideoId(value.videoId) && typeof value.videoTitle === "string" && isNumber(value.startSecond);
+    case "take:ready":
       return (
         isRecord(value.take) &&
-        isNumber(value.take.durationMs) &&
-        (value.take.videoId === null || typeof value.take.videoId === "string") &&
-        isNumber(value.take.startSecond)
+        (value.take.id === null || typeof value.take.id === "string") &&
+        typeof value.take.name === "string" &&
+        isNumber(value.take.durationMs)
       );
+    case "take:save-error":
+      return typeof value.message === "string";
+    case "takes:list":
+      return isVideoId(value.videoId);
+    case "takes:list:result":
+      return (
+        isVideoId(value.videoId) &&
+        Array.isArray(value.takes) &&
+        value.takes.every(isTakeSummary) &&
+        isRecord(value.usage) &&
+        isNumber(value.usage.takesCount) &&
+        isNumber(value.usage.bytes) &&
+        (value.usage.freeBytes === null || isNumber(value.usage.freeBytes)) &&
+        isNumber(value.usage.expiringSoon)
+      );
+    case "take:load":
+    case "take:delete":
+      return isId(value.id);
+    case "take:rename":
+      return isId(value.id) && typeof value.name === "string";
+    case "take:keep":
+      return isId(value.id) && typeof value.keep === "boolean";
+    case "take:download":
+      return isId(value.id) && (value.format === "mezcla" || value.format === "voz" || value.format === "pistas");
     case "playback:play":
       return isSource(value.source) && typeof value.voiceOnly === "boolean";
     case "playback:voice-only":

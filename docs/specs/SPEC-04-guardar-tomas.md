@@ -77,7 +77,7 @@ Guardar y borrar = **una sola transacción** sobre los dos almacenes: o todo o n
 ### 5.1 Manifest y dependencias
 - Permisos: `offscreen`, `storage`, `tabCapture`, **`unlimitedStorage`** (nuevo, sin aviso). Sin `downloads` (G9).
 - Página nueva de la extensión: `descargar.html`.
-- Dependencias pequeñas y MIT: **`fflate`** (crear el .zip) y **`webm-muxer`** (empaquetar el audio codificado en .webm).
+- Dependencias: **`fflate`** (MIT, crear el .zip) y **`mediabunny`** (MPL-2.0, codificar en Opus y empaquetar en .webm). *Cambio en la implementación: `webm-muxer` está obsoleto y su autor lo sustituyó por Mediabunny, que además codifica el audio; queda abierta la puerta a MP3 con su codificador oficial.*
 - Versión **0.3.0**.
 
 ### 5.2 Guardar (offscreen)
