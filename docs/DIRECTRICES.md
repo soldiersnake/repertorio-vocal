@@ -49,7 +49,7 @@ Aplican también D-20, D-22, D-23, D-24, D-33, D-40 a D-44 (los tokens viven en 
 
 - **D-50 [bloqueante]** `cd extension && npm run check` sin errores (typecheck + lint + tests + build) y `npm run check` de la raíz sigue en verde.
 - **D-51 [bloqueante]** Permisos mínimos en `wxt.config.ts`: solo los que usa el spec vigente y `host_permissions` limitados a `https://www.youtube.com/*`. Nada de `<all_urls>`.
-- **D-52 [bloqueante]** El micrófono y la captura de audio solo se abren en el documento offscreen, nunca en el content script ni en la página de YouTube.
-- **D-53 [bloqueante]** Ningún audio sale del ordenador: sin `fetch`/subidas de audio; entre contextos solo viajan niveles numéricos y la prueba local en base64.
+- **D-52 [bloqueante]** El micrófono y la captura del audio de la pestaña (`tabCapture`) solo se abren en el documento offscreen, nunca en el content script ni en la página de YouTube. El service worker solo pide el `streamId` tras un gesto del usuario (icono de la extensión o Alt+Shift+E).
+- **D-53 [bloqueante]** Ningún audio sale del ordenador: sin `fetch`/subidas de audio; entre contextos solo viajan niveles numéricos, estados y duraciones: el audio grabado se queda en el offscreen y se reproduce allí.
 - **D-54 [bloqueante]** La interfaz inyectada vive en Shadow DOM (`createShadowRootUi`) y no rompe YouTube: las teclas pulsadas dentro del panel no disparan los atajos del reproductor.
 - **D-55** Mensajes entre contextos tipados en `extension/lib/messages.ts` y validados con `isMessageFor` al recibirlos.

@@ -6,3 +6,4 @@
 | 2 | T2 — Repertorio, regla de tesitura y registro de ensayos | 2 (1º RECHAZADO: D-31 error de validación en campo equivocado, D-33 texto «Editar»; 2º APROBADO) | APROBADO |
 | 3 | T3 — Enlace de YouTube en la pieza (SPEC-01) | 1 (implementado sin subagentes; `npm run check` e `impeccable detect` en verde, revisión manual contra DIRECTRICES) | APROBADO |
 | 4 | T4 — Extensión Estudio: panel en YouTube, entrada de audio y prueba de micrófono (SPEC-02) | 1 (implementado sin subagentes; check de extensión y raíz en verde + prueba de humo en Chrome real con micrófono falso) | APROBADO |
+| 5 | T5 — Grabar toma: captura del karaoke, salida elegible, voz y pista por separado, «Solo mi voz», aviso Bluetooth (SPEC-03) | 1 (implementado sin subagentes; paso 1 validado por Mariano en Chrome real: el permiso de captura persiste en la pestaña entre videos; check en verde + prueba de humo con captura falsa) | APROBADO (pendiente prueba manual con Focusrite) |
