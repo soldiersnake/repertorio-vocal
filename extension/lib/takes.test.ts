@@ -69,6 +69,7 @@ describe("fileNameFor", () => {
     expect(fileNameFor(name, "mezcla")).toBe("Soltar (Karaoke) - 01 (25-12-26).webm");
     expect(fileNameFor(name, "voz")).toBe("Soltar (Karaoke) - 01 (25-12-26) - voz.webm");
     expect(fileNameFor(name, "pistas")).toBe("Soltar (Karaoke) - 01 (25-12-26) - pistas.zip");
+    expect(fileNameFor(name, "mezcla-mp3")).toBe("Soltar (Karaoke) - 01 (25-12-26).mp3");
   });
 
   it("quita caracteres no válidos en Windows y puntos finales", () => {

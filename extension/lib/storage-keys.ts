@@ -10,6 +10,8 @@ export const STORAGE = {
   studioPosition: "studioPosition",
   /** `storage.local`: ya se mostró el aviso de que las tomas se borran al desinstalar (SPEC-04 G10). */
   uninstallNoticeSeen: "uninstallNoticeSeen",
+  /** `storage.local`: sincronía (ms) con que empiezan las tomas nuevas (SPEC-05 M5). */
+  defaultLatencyMs: "defaultLatencyMs",
   /** `storage.session`: el usuario confirmó que usa auriculares. */
   headphonesConfirmed: "headphonesConfirmed",
   /** `storage.session`: pestaña con el Estudio abierto. */

@@ -751,3 +751,109 @@ select:hover {
     animation: none;
   }
 }
+
+/* SPEC-05: mezcla (voz, karaoke) y sincronía de la voz. */
+.compact-only {
+  display: none;
+}
+
+.panel--compact .compact-only {
+  display: inline-flex;
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-row .player {
+  flex: 1;
+  min-width: 0;
+}
+
+.mix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.mix-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "label value"
+    "range range";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.mix-row:not(.mix-sync) {
+  grid-template-columns: 1fr auto 44px;
+  grid-template-areas:
+    "label value mute"
+    "range range mute";
+}
+
+.mix-label {
+  grid-area: label;
+  font-size: var(--text-small);
+}
+
+.mix-value {
+  grid-area: value;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.mix-value--boost {
+  color: var(--brass);
+}
+
+.mix-row input[type="range"] {
+  grid-area: range;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: var(--brass);
+}
+
+.mix-row .icon-button {
+  grid-area: mute;
+}
+
+.icon-button[aria-pressed="true"] {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.mix-sync-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+
+.secondary.small {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--text-caption);
+}
+
+.mix-sync .link-button,
+.mix-sync .caption {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.mix-sync .link-button {
+  min-height: 36px;
+  font-size: var(--text-caption);
+}
+
+.mix-sync .caption:empty {
+  display: none;
+}

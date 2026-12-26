@@ -17,8 +17,11 @@ export type StoredTake = {
   startSecond: number;
   voiceDelayMs: number;
   trackDelayMs: number;
-  /** Ajuste manual de SPEC-05; aquí siempre 0. */
+  /** Sincronía de la voz en ms (SPEC-05): positiva = más tarde. */
   latencyMs: number;
+  /** Volumen de cada pista (SPEC-05); 1 = 100 %. */
+  voiceGain: number;
+  trackGain: number;
   voiceMime: string;
   trackMime: string;
   bytes: number;
@@ -30,7 +33,13 @@ export type TakeSummary = Pick<
   "id" | "name" | "number" | "createdAt" | "keep" | "downloadedAt" | "durationMs" | "bytes"
 >;
 
-export type DownloadFormat = "mezcla" | "voz" | "pistas";
+export type DownloadFormat = "mezcla" | "mezcla-mp3" | "voz" | "pistas";
+
+export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = ["mezcla", "mezcla-mp3", "voz", "pistas"];
+
+export function isDownloadFormat(value: unknown): value is DownloadFormat {
+  return DOWNLOAD_FORMATS.some((format) => format === value);
+}
 
 export const TAKE_RETENTION_DAYS = 30;
 export const WARN_DAYS = 5;
@@ -91,6 +100,7 @@ export function validateTakeName(input: string): NameCheck {
 
 const SUFFIX: Record<DownloadFormat, string> = {
   mezcla: ".webm",
+  "mezcla-mp3": ".mp3",
   voz: " - voz.webm",
   pistas: " - pistas.zip",
 };

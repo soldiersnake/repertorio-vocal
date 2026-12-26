@@ -1,5 +1,6 @@
 import type { AudioInput, AudioOutput } from "./devices";
-import type { DownloadFormat, TakeSummary } from "./takes";
+import type { MixSettings } from "./mix-settings";
+import { isDownloadFormat, type DownloadFormat, type TakeSummary } from "./takes";
 
 export type Target = "background" | "offscreen" | "content";
 
@@ -12,7 +13,7 @@ export type CaptureState = "habilitada" | "no-habilitada" | "error";
 export type PlaybackSource = "test" | "take";
 
 /** La toma que está lista en el reproductor. `id` null = no se pudo guardar (solo en memoria). */
-export type ReadyTake = { id: string | null; name: string; durationMs: number };
+export type ReadyTake = { id: string | null; name: string; durationMs: number } & MixSettings;
 
 /** Totales de todas las tomas guardadas (SPEC-04 §5.7). */
 export type TakesUsageInfo = { takesCount: number; bytes: number; freeBytes: number | null; expiringSoon: number };
@@ -38,12 +39,13 @@ export type OffscreenMessage = Base<"offscreen"> &
     | { type: "capture:start"; streamId: string }
     | { type: "capture:stop" }
     | { type: "output:select"; deviceId: string }
-    | { type: "take:start"; videoId: string | null; videoTitle: string; startSecond: number }
+    | { type: "take:start"; videoId: string | null; videoTitle: string; startSecond: number; latencyMs: number }
     | { type: "take:pause" }
     | { type: "take:resume" }
     | { type: "take:stop" }
-    | { type: "playback:play"; source: PlaybackSource; voiceOnly: boolean }
-    | { type: "playback:voice-only"; voiceOnly: boolean }
+    | { type: "playback:play"; source: PlaybackSource }
+    | { type: "playback:mix"; mix: MixSettings }
+    | { type: "take:mix"; id: string; mix: MixSettings }
     | { type: "playback:stop" }
     | { type: "takes:list"; videoId: string | null }
     | { type: "take:load"; id: string }
@@ -100,7 +102,8 @@ const TYPES: Record<Target, readonly string[]> = {
     "take:resume",
     "take:stop",
     "playback:play",
-    "playback:voice-only",
+    "playback:mix",
+    "take:mix",
     "playback:stop",
     "takes:list",
     "take:load",
@@ -151,6 +154,10 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 const isVideoId = (value: unknown): boolean => value === null || typeof value === "string";
 const isId = (value: unknown): boolean => typeof value === "string" && value.length > 0;
 
+function isMix(value: unknown): boolean {
+  return isRecord(value) && isNumber(value.voiceGain) && isNumber(value.trackGain) && isNumber(value.latencyMs);
+}
+
 function isTakeSummary(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -194,13 +201,19 @@ export function isMessageFor<T extends Target>(
         (value.message === null || typeof value.message === "string")
       );
     case "take:start":
-      return isVideoId(value.videoId) && typeof value.videoTitle === "string" && isNumber(value.startSecond);
+      return (
+        isVideoId(value.videoId) &&
+        typeof value.videoTitle === "string" &&
+        isNumber(value.startSecond) &&
+        isNumber(value.latencyMs)
+      );
     case "take:ready":
       return (
         isRecord(value.take) &&
         (value.take.id === null || typeof value.take.id === "string") &&
         typeof value.take.name === "string" &&
-        isNumber(value.take.durationMs)
+        isNumber(value.take.durationMs) &&
+        isMix(value.take)
       );
     case "take:save-error":
       return typeof value.message === "string";
@@ -225,11 +238,13 @@ export function isMessageFor<T extends Target>(
     case "take:keep":
       return isId(value.id) && typeof value.keep === "boolean";
     case "take:download":
-      return isId(value.id) && (value.format === "mezcla" || value.format === "voz" || value.format === "pistas");
+      return isId(value.id) && isDownloadFormat(value.format);
     case "playback:play":
-      return isSource(value.source) && typeof value.voiceOnly === "boolean";
-    case "playback:voice-only":
-      return typeof value.voiceOnly === "boolean";
+      return isSource(value.source);
+    case "playback:mix":
+      return isMix(value.mix);
+    case "take:mix":
+      return isId(value.id) && isMix(value.mix);
     case "playback:progress":
       return isSource(value.source) && isNumber(value.positionMs) && isNumber(value.durationMs);
     case "playback:ended":

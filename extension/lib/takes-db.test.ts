@@ -12,6 +12,7 @@ import {
   renameTake,
   saveTake,
   setKeep,
+  setMix,
   takesUsage,
   type NewTake,
 } from "./takes-db";
@@ -135,5 +136,30 @@ describe("borrar y caducidad", () => {
     await saveTake(db, newTake(), voice(), track());
     await saveTake(db, newTake({ createdAt: CREATED + 10 * DAY }), voice(), track());
     expect(await takesUsage(db, CREATED + 26 * DAY)).toEqual({ takesCount: 2, bytes: 8000, expiringSoon: 1 });
+  });
+});
+
+describe("mezcla (SPEC-05)", () => {
+  it("una toma nueva empieza al 100 % con la sincronía con que se grabó", async () => {
+    const take = await saveTake(db, newTake({ latencyMs: 25 }), voice(), track());
+    expect(take).toMatchObject({ voiceGain: 1, trackGain: 1, latencyMs: 25 });
+  });
+
+  it("guarda volumen y sincronía", async () => {
+    const take = await saveTake(db, newTake(), voice(), track());
+    await setMix(db, take.id, { voiceGain: 1.2, trackGain: 0.5, latencyMs: -15 });
+    expect(await getTake(db, take.id)).toMatchObject({ voiceGain: 1.2, trackGain: 0.5, latencyMs: -15 });
+  });
+
+  it("lee las tomas de versiones anteriores con los valores por defecto", async () => {
+    const take = await saveTake(db, newTake(), voice(), track());
+    // Simula un registro de la 0.3.0: sin volúmenes.
+    const tx = db.transaction("takes", "readwrite");
+    const old: Record<string, unknown> = { ...take };
+    delete old.voiceGain;
+    delete old.trackGain;
+    tx.objectStore("takes").put(old);
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    expect(await getTake(db, take.id)).toMatchObject({ voiceGain: 1, trackGain: 1, latencyMs: 0 });
   });
 });

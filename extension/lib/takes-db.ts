@@ -1,5 +1,6 @@
 // Almacén de tomas en IndexedDB (SPEC-04 §4). Lo usan el offscreen y la página de descarga,
 // los dos de la extensión: el audio nunca pasa por el panel ni por YouTube (D-53).
+import { withMixDefaults, type MixSettings } from "./mix-settings";
 import { defaultTakeName, nextTakeNumber, retention, type StoredTake } from "./takes";
 
 export const DB_NAME = "repertorio-vocal-estudio";
@@ -25,7 +26,10 @@ function isStoredAudio(value: unknown): value is StoredAudio {
 }
 
 /** Lo que se sabe de una toma al terminar de grabarla; el almacén pone id, número y nombre. */
-export type NewTake = Omit<StoredTake, "id" | "number" | "name" | "keep" | "downloadedAt" | "bytes">;
+export type NewTake = Omit<
+  StoredTake,
+  "id" | "number" | "name" | "keep" | "downloadedAt" | "bytes" | "voiceGain" | "trackGain"
+>;
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -44,6 +48,18 @@ function finished(tx: IDBTransaction): Promise<void> {
 
 function isStoredTake(value: unknown): value is StoredTake {
   return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
+}
+
+/** Registro leído de la base: los de versiones anteriores no traen la mezcla (SPEC-05). */
+function readTake(value: unknown): StoredTake | null {
+  return isStoredTake(value) ? withMixDefaults(value) : null;
+}
+
+function readTakes(values: readonly unknown[]): StoredTake[] {
+  return values.flatMap((value) => {
+    const take = readTake(value);
+    return take ? [take] : [];
+  });
 }
 
 export function openTakesDb(name: string = DB_NAME): Promise<IDBDatabase> {
@@ -67,7 +83,7 @@ export function openTakesDb(name: string = DB_NAME): Promise<IDBDatabase> {
 async function takesOfVideo(store: IDBObjectStore, videoId: string | null): Promise<StoredTake[]> {
   const all: unknown[] =
     videoId === null ? await request(store.getAll()) : await request(store.index(BY_VIDEO).getAll(videoId));
-  return all.filter(isStoredTake).filter((t) => t.videoId === videoId);
+  return readTakes(all).filter((t) => t.videoId === videoId);
 }
 
 /** Guarda registro + voz + pista en una sola transacción (o todo o nada). */
@@ -86,6 +102,8 @@ export async function saveTake(db: IDBDatabase, input: NewTake, voice: Blob, tra
     name: defaultTakeName(input.videoTitle, number, new Date(input.createdAt)),
     keep: false,
     downloadedAt: null,
+    voiceGain: 1,
+    trackGain: 1,
     bytes: voice.size + track.size,
   };
   takes.put(take);
@@ -103,12 +121,12 @@ export async function listTakes(db: IDBDatabase, videoId: string | null): Promis
 
 export async function listAllTakes(db: IDBDatabase): Promise<StoredTake[]> {
   const all: unknown[] = await request(db.transaction(TAKES, "readonly").objectStore(TAKES).getAll());
-  return all.filter(isStoredTake);
+  return readTakes(all);
 }
 
 export async function getTake(db: IDBDatabase, id: string): Promise<StoredTake | null> {
   const value: unknown = await request(db.transaction(TAKES, "readonly").objectStore(TAKES).get(id));
-  return isStoredTake(value) ? value : null;
+  return readTake(value);
 }
 
 export async function getAudio(db: IDBDatabase, id: string, kind: AudioKind): Promise<Blob | null> {
@@ -124,8 +142,8 @@ async function updateTake(
   const tx = db.transaction(TAKES, "readwrite");
   const done = finished(tx);
   const store = tx.objectStore(TAKES);
-  const value: unknown = await request(store.get(id));
-  if (!isStoredTake(value)) {
+  const value = readTake(await request(store.get(id)));
+  if (!value) {
     await done;
     return null;
   }
@@ -141,6 +159,10 @@ export function renameTake(db: IDBDatabase, id: string, name: string): Promise<S
 
 export function setKeep(db: IDBDatabase, id: string, keep: boolean): Promise<StoredTake | null> {
   return updateTake(db, id, (take) => ({ ...take, keep }));
+}
+
+export function setMix(db: IDBDatabase, id: string, mix: MixSettings): Promise<StoredTake | null> {
+  return updateTake(db, id, (take) => withMixDefaults({ ...take, ...mix }));
 }
 
 export function markDownloaded(db: IDBDatabase, id: string, at: number): Promise<StoredTake | null> {
