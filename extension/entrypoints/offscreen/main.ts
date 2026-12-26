@@ -9,6 +9,19 @@ import {
   type PlaybackSource,
 } from "@/lib/messages";
 import { alignmentDelays } from "@/lib/take";
+import { sortTakes, toSummary, validateTakeName, type StoredTake } from "@/lib/takes";
+import {
+  deleteTake,
+  getAudio,
+  getTake,
+  listTakes,
+  openTakesDb,
+  purgeExpired,
+  renameTake,
+  saveTake,
+  setKeep,
+  takesUsage,
+} from "@/lib/takes-db";
 
 const LEVEL_INTERVAL_MS = 50;
 const PROGRESS_INTERVAL_MS = 250;
@@ -43,8 +56,12 @@ type TakeRecording = { voice: MediaRecorder; track: MediaRecorder };
 let recording: TakeRecording | null = null;
 
 type Take = {
+  /** null mientras no esté guardada (o si guardar falló). */
+  id: string | null;
+  name: string;
   voice: AudioBuffer;
   track: AudioBuffer;
+  /** Segundos de retardo de cada pista al reproducir. */
   delays: { voice: number; track: number };
 };
 let lastTake: Take | null = null;
@@ -57,6 +74,17 @@ type Playback = {
   timer: number;
 };
 let playback: Playback | null = null;
+
+/**
+ * Tomas guardadas (SPEC-04). La base se abre una vez; al arrancar se pide almacenamiento
+ * persistente y se borran las tomas caducadas, antes de atender ninguna lista.
+ */
+const ready: Promise<IDBDatabase> = (async () => {
+  void navigator.storage.persist().catch(() => false);
+  const db = await openTakesDb();
+  await purgeExpired(db, Date.now()).catch(() => 0);
+  return db;
+})();
 
 // ── Utilidades ──────────────────────────────────────────────────────────
 
@@ -286,7 +314,7 @@ function startTest(): void {
 
 // ── Toma: voz + karaoke ─────────────────────────────────────────────────
 
-function startTake(videoId: string | null, startSecond: number): void {
+function startTake(videoId: string | null, videoTitle: string, startSecond: number): void {
   if (recording) return;
   if (!micStream) {
     send({ target: "content", type: "take:error", message: "Elige una entrada de audio antes de grabar." });
@@ -316,20 +344,36 @@ function startTake(videoId: string | null, startSecond: number): void {
   void Promise.all([voiceDone, trackDone])
     .then(async ([voiceBlob, trackBlob]) => {
       const [voiceBuffer, trackBuffer] = await Promise.all([decode(voiceBlob), decode(trackBlob)]);
-      lastTake = {
-        voice: voiceBuffer,
-        track: trackBuffer,
-        delays: alignmentDelays(voiceStart, trackStart),
-      };
-      send({
-        target: "content",
-        type: "take:recorded",
-        take: {
-          durationMs: Math.max(voiceBuffer.duration, trackBuffer.duration) * 1000,
-          videoId,
-          startSecond,
-        },
-      });
+      const delays = alignmentDelays(voiceStart, trackStart);
+      const durationMs = Math.max(voiceBuffer.duration, trackBuffer.duration) * 1000;
+      const take: Take = { id: null, name: "Toma sin guardar", voice: voiceBuffer, track: trackBuffer, delays };
+      lastTake = take;
+      try {
+        const saved = await saveTake(
+          await ready,
+          {
+            videoId,
+            videoTitle,
+            createdAt: Date.now(),
+            durationMs,
+            startSecond,
+            voiceDelayMs: delays.voice * 1000,
+            trackDelayMs: delays.track * 1000,
+            latencyMs: 0,
+            voiceMime: voiceBlob.type,
+            trackMime: trackBlob.type,
+          },
+          voiceBlob,
+          trackBlob,
+        );
+        take.id = saved.id;
+        take.name = saved.name;
+        send({ target: "content", type: "take:ready", take: { id: saved.id, name: saved.name, durationMs } });
+        void sendList(videoId);
+      } catch (error) {
+        send({ target: "content", type: "take:ready", take: { id: null, name: take.name, durationMs } });
+        send({ target: "content", type: "take:save-error", message: saveErrorMessage(error) });
+      }
     })
     .catch(() => {
       send({ target: "content", type: "take:error", message: "No se pudo preparar la toma. Vuelve a grabarla." });
@@ -436,6 +480,85 @@ function setVoiceOnly(voiceOnly: boolean): void {
   if (playback?.trackGain) playback.trackGain.gain.value = voiceOnly ? 0 : 1;
 }
 
+// ── Tomas guardadas ─────────────────────────────────────────────────────
+
+function saveErrorMessage(error: unknown): string {
+  if (error instanceof DOMException && error.name === "QuotaExceededError") {
+    return "No se pudo guardar la toma: no queda espacio. Borra tomas antiguas. Puedes escucharla mientras el panel siga abierto.";
+  }
+  return "No se pudo guardar la toma. Puedes escucharla mientras el panel siga abierto.";
+}
+
+async function freeBytes(): Promise<number | null> {
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    return quota === undefined || usage === undefined ? null : Math.max(0, quota - usage);
+  } catch {
+    return null;
+  }
+}
+
+/** Manda al panel las tomas del video y los totales de todas. */
+async function sendList(videoId: string | null): Promise<void> {
+  try {
+    const db = await ready;
+    const now = Date.now();
+    const [takes, usage, free] = await Promise.all([listTakes(db, videoId), takesUsage(db, now), freeBytes()]);
+    send({
+      target: "content",
+      type: "takes:list:result",
+      videoId,
+      takes: sortTakes(takes).map(toSummary),
+      usage: { ...usage, freeBytes: free },
+    });
+  } catch {
+    send({ target: "content", type: "take:error", message: "No se pudieron leer las tomas guardadas." });
+  }
+}
+
+/** Deja una toma guardada lista en el reproductor. */
+async function loadTake(id: string): Promise<void> {
+  stopPlayback(true);
+  const db = await ready;
+  const stored: StoredTake | null = await getTake(db, id);
+  const [voiceBlob, trackBlob] = await Promise.all([getAudio(db, id, "voz"), getAudio(db, id, "pista")]);
+  if (!stored || !voiceBlob || !trackBlob) {
+    send({ target: "content", type: "take:error", message: "Esa toma ya no está guardada." });
+    return;
+  }
+  try {
+    const [voice, track] = await Promise.all([decode(voiceBlob), decode(trackBlob)]);
+    lastTake = {
+      id,
+      name: stored.name,
+      voice,
+      track,
+      delays: { voice: stored.voiceDelayMs / 1000, track: stored.trackDelayMs / 1000 },
+    };
+    send({ target: "content", type: "take:ready", take: { id, name: stored.name, durationMs: stored.durationMs } });
+  } catch {
+    send({ target: "content", type: "take:error", message: "No se pudo abrir esa toma." });
+  }
+}
+
+async function changeTake(id: string, change: (db: IDBDatabase) => Promise<StoredTake | null>): Promise<void> {
+  const db = await ready;
+  const updated = await change(db);
+  if (updated && lastTake?.id === id) lastTake.name = updated.name;
+  if (updated) await sendList(updated.videoId);
+}
+
+async function removeTake(id: string): Promise<void> {
+  const db = await ready;
+  const stored = await getTake(db, id);
+  if (lastTake?.id === id) {
+    stopPlayback(true);
+    lastTake = null;
+  }
+  await deleteTake(db, id);
+  await sendList(stored ? stored.videoId : null);
+}
+
 // ── Mensajes ────────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message: unknown) => {
@@ -461,7 +584,7 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       void ensurePlaybackContext().then(() => applyOutput(message.deviceId));
       break;
     case "take:start":
-      startTake(message.videoId, message.startSecond);
+      startTake(message.videoId, message.videoTitle, message.startSecond);
       break;
     case "take:pause":
       pauseTake();
@@ -480,6 +603,23 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       break;
     case "playback:stop":
       stopPlayback(true);
+      break;
+    case "takes:list":
+      void sendList(message.videoId);
+      break;
+    case "take:load":
+      void loadTake(message.id);
+      break;
+    case "take:rename": {
+      const check = validateTakeName(message.name);
+      if (check.ok) void changeTake(message.id, (db) => renameTake(db, message.id, check.name));
+      break;
+    }
+    case "take:keep":
+      void changeTake(message.id, (db) => setKeep(db, message.id, message.keep));
+      break;
+    case "take:delete":
+      void removeTake(message.id);
       break;
   }
 });
