@@ -23,17 +23,17 @@ Repertorio Vocal: Estudio añade un botón de micrófono a los controles del rep
 • Confirma que usas auriculares, para que el karaoke no se cuele en tu voz.
 • Elige por dónde quieres oír el karaoke y tus tomas: auriculares, altavoces o tu interfaz.
 • Graba una toma: cuenta atrás, el video arranca y se graban tu voz y el karaoke en pistas separadas.
-• Escucha la toma con el karaoke o solo tu voz.
+• Escucha la toma y ajusta el volumen de tu voz y del karaoke (hasta 150 %, con silencio) y la sincronía de la voz, en milisegundos, si tu equipo la retrasa.
 • Haz una prueba de micrófono de 5 segundos y escúchate sin los filtros de videollamada del navegador.
 
 Atajos: Alt+Shift+E abre o cierra el Estudio, Alt+Shift+R graba o detiene la toma y Alt+Shift+P la pausa o reanuda.
 El panel se puede reducir y mover para que no tape tu lista de YouTube.
 
-Tus tomas se guardan solas en tu ordenador, con el nombre del video, su número y la fecha. Las escuchas, las renombras, las borras o las descargas: la mezcla, solo tu voz o las pistas separadas. Las que no marques con ★ se borran solas a los 30 días.
+Tus tomas se guardan solas en tu ordenador, con el nombre del video, su número y la fecha. Las escuchas, las renombras, las borras o las descargas: la mezcla (en .webm o MP3, tal como la oyes), solo tu voz o las pistas separadas. Las que no marques con ★ se borran solas a los 30 días.
 
 La extensión recuerda tu entrada y tu salida. El audio nunca sale de tu ordenador: no se envía a ningún servidor.
 
-Próximamente: volumen de cada pista, ajuste de latencia y conectar tus tomas con tu repertorio en Repertorio Vocal.
+Próximamente: conectar tus tomas con tu repertorio en Repertorio Vocal.
 
 Esta extensión no está afiliada a YouTube ni a Google.
 ```

@@ -25,6 +25,11 @@ export default defineConfig({
       },
     },
     host_permissions: ["https://www.youtube.com/*"],
+    // El codificador MP3 (LAME compilado a WebAssembly, SPEC-05) necesita 'wasm-unsafe-eval'.
+    // Solo permite compilar WebAssembly empaquetado en la extensión; no muestra aviso al instalar.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+    },
     minimum_chrome_version: "116",
   },
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delayInSamples, mixLength, mixRange, type MixInput } from "./mixdown";
+import { delayInSamples, mixLength, mixRange, normalizeFactor, peakOf, type MixInput } from "./mixdown";
 
 /** Silencio con un impulso en la muestra `at`. */
 function impulse(length: number, at: number, value = 0.5): Float32Array {
@@ -51,5 +51,42 @@ describe("mixdown", () => {
     const loud = new Float32Array([0.8, -0.9]);
     const [left] = mixRange({ voice: [loud], track: [loud], voiceDelay: 0, trackDelay: 0 }, 0, 2);
     expect([...left]).toEqual([1, -1]);
+  });
+});
+
+describe("volúmenes y normalización (SPEC-05)", () => {
+  it("aplica el volumen de cada pista", () => {
+    const input: MixInput = {
+      voice: [impulse(10, 2, 0.4)],
+      track: [impulse(10, 5, 0.4)],
+      voiceDelay: 0,
+      trackDelay: 0,
+      voiceGain: 1.5,
+      trackGain: 0,
+    };
+    const [left] = mixRange(input, 0, 10);
+    expect(left[2]).toBeCloseTo(0.6);
+    expect(left[5]).toBe(0);
+  });
+
+  it("mide el pico sin recortar y normaliza lo justo", () => {
+    const input: MixInput = {
+      voice: [impulse(10, 3, 0.8)],
+      track: [impulse(10, 3, 0.8)],
+      voiceDelay: 0,
+      trackDelay: 0,
+      voiceGain: 1.5,
+      trackGain: 1,
+    };
+    const peak = peakOf(input);
+    expect(peak).toBeCloseTo(2);
+    const factor = normalizeFactor(peak);
+    const [left] = mixRange(input, 0, 10, factor);
+    expect(left[3]).toBeCloseTo(0.98);
+    expect(Math.max(...left.map(Math.abs))).toBeLessThanOrEqual(1);
+  });
+
+  it("si no satura, no toca el volumen", () => {
+    expect(normalizeFactor(0.7)).toBe(1);
   });
 });

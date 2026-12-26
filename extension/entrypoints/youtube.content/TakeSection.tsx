@@ -5,6 +5,8 @@ import {
   type ReadyTake,
   type ShortcutAction,
 } from "@/lib/messages";
+import { clampLatency, type MixSettings } from "@/lib/mix-settings";
+import { STORAGE } from "@/lib/storage-keys";
 import type { TakeSummary } from "@/lib/takes";
 import {
   formatDuration,
@@ -13,6 +15,7 @@ import {
   type TakePhase,
 } from "@/lib/take";
 import { send } from "./messaging";
+import { KaraokeMute, MixControls } from "./MixControls";
 import { PlaybackControls } from "./PlaybackControls";
 import { TakesList } from "./TakesList";
 import {
@@ -25,6 +28,8 @@ import {
 } from "./youtube-video";
 
 const COUNTDOWN_SECONDS = 3;
+/** Si el usuario no suelta el control (p. ej. lo mueve con la rueda), se guarda tras esta pausa. */
+const MIX_SAVE_DELAY_MS = 500;
 
 type TakeSectionProps = {
   /** Karaoke conectado, entrada elegida y auriculares marcados. */
@@ -50,9 +55,11 @@ export function TakeSection({
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
-  const [voiceOnly, setVoiceOnly] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const startSecondRef = useRef(0);
+  /** Sincronía por defecto (M5), leída al armar la toma. */
+  const defaultLatencyRef = useRef(0);
+  const mixSaveRef = useRef<number | null>(null);
   const phaseRef = useRef<TakePhase>(phase);
   useEffect(() => {
     phaseRef.current = phase;
@@ -135,6 +142,7 @@ export function TakeSection({
         videoId: currentVideoId(),
         videoTitle: document.title,
         startSecond: startSecondRef.current,
+        latencyMs: defaultLatencyRef.current,
       });
       playVideo();
       dispatch({ type: "start", now: Date.now() });
@@ -180,6 +188,10 @@ export function TakeSection({
     setPlaying(false);
     send({ target: "offscreen", type: "playback:stop" });
     startSecondRef.current = prepareVideo(fromStart);
+    void chrome.storage.local.get(STORAGE.defaultLatencyMs).then((stored) => {
+      const value: unknown = stored[STORAGE.defaultLatencyMs];
+      defaultLatencyRef.current = typeof value === "number" ? clampLatency(value) : 0;
+    });
     dispatch({ type: "arm", seconds: COUNTDOWN_SECONDS });
   }
 
@@ -208,7 +220,6 @@ export function TakeSection({
       target: "offscreen",
       type: "playback:play",
       source: "take",
-      voiceOnly,
     });
   }
 
@@ -227,14 +238,25 @@ export function TakeSection({
     }
   }
 
-  function toggleVoiceOnly(checked: boolean) {
-    setVoiceOnly(checked);
-    send({
-      target: "offscreen",
-      type: "playback:voice-only",
-      voiceOnly: checked,
-    });
+  /** Mezcla en caliente (M1–M3) y guardado en la toma al soltar o tras una pausa (M4). */
+  function changeMix(mix: MixSettings, commit: boolean) {
+    if (!take) return;
+    setTake({ ...take, ...mix });
+    send({ target: "offscreen", type: "playback:mix", mix });
+    const id = take.id;
+    if (!id) return;
+    if (mixSaveRef.current !== null) window.clearTimeout(mixSaveRef.current);
+    const save = () => {
+      mixSaveRef.current = null;
+      send({ target: "offscreen", type: "take:mix", id, mix });
+    };
+    if (commit) save();
+    else mixSaveRef.current = window.setTimeout(save, MIX_SAVE_DELAY_MS);
   }
+
+  const mix: MixSettings | null = take
+    ? { voiceGain: take.voiceGain, trackGain: take.trackGain, latencyMs: take.latencyMs }
+    : null;
 
   return (
     <section className="take" aria-label="Toma">
@@ -348,23 +370,18 @@ export function TakeSection({
             <span className="take-name">{take.name}</span>
             <span className="mono">{formatDuration(take.durationMs)}</span>
           </p>
-          <PlaybackControls
-            label={`la toma «${take.name}»`}
-            durationMs={take.durationMs}
-            playing={playing}
-            positionMs={positionMs}
-            onPlay={playTake}
-            onStop={() => send({ target: "offscreen", type: "playback:stop" })}
-          />
-          <div className="check">
-            <input
-              id="rv-voice-only"
-              type="checkbox"
-              checked={voiceOnly}
-              onChange={(event) => toggleVoiceOnly(event.target.checked)}
+          <div className="player-row">
+            <PlaybackControls
+              label={`la toma «${take.name}»`}
+              durationMs={take.durationMs}
+              playing={playing}
+              positionMs={positionMs}
+              onPlay={playTake}
+              onStop={() => send({ target: "offscreen", type: "playback:stop" })}
             />
-            <label htmlFor="rv-voice-only">Solo mi voz</label>
+            {mix ? <KaraokeMute mix={mix} onChange={changeMix} /> : null}
           </div>
+          {mix ? <MixControls mix={mix} onChange={changeMix} /> : null}
         </div>
       ) : null}
 

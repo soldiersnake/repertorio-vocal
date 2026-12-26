@@ -23,7 +23,8 @@ type TakesListProps = {
 };
 
 const DOWNLOADS: readonly { format: DownloadFormat; label: string }[] = [
-  { format: "mezcla", label: "Mezcla (voz + karaoke)" },
+  { format: "mezcla", label: "Mezcla (.webm)" },
+  { format: "mezcla-mp3", label: "Mezcla (MP3)" },
   { format: "voz", label: "Solo mi voz" },
   { format: "pistas", label: "Pistas separadas (.zip)" },
 ];

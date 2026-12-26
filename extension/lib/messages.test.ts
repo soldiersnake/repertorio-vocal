@@ -32,14 +32,14 @@ describe("isMessageFor", () => {
   });
 
   it("valida los mensajes de toma y reproducción", () => {
-    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: "abc", videoTitle: "Soltar", startSecond: 0 }, "offscreen")).toBe(true);
-    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: 3, videoTitle: "x", startSecond: 0 }, "offscreen")).toBe(false);
-    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "take", voiceOnly: true }, "offscreen")).toBe(true);
-    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "otra", voiceOnly: true }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: "abc", videoTitle: "Soltar", startSecond: 0, latencyMs: 0 }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: 3, videoTitle: "x", startSecond: 0, latencyMs: 0 }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "take" }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "otra" }, "offscreen")).toBe(false);
     expect(isMessageFor({ target: "offscreen", type: "output:select", deviceId: "x" }, "offscreen")).toBe(true);
     expect(
       isMessageFor(
-        { target: "content", type: "take:ready", take: { id: null, name: "Toma - 01 (25-12-26)", durationMs: 1000 } },
+        { target: "content", type: "take:ready", take: { id: null, name: "Toma - 01 (25-12-26)", durationMs: 1000, voiceGain: 1, trackGain: 1, latencyMs: 0 } },
         "content",
       ),
     ).toBe(true);
@@ -127,6 +127,24 @@ describe("mensajes de tomas guardadas (SPEC-04)", () => {
     );
     expect(isMessageFor({ target: "background", type: "take:download", id: "t1", format: "mp3" }, "background")).toBe(
       false,
+    );
+  });
+});
+
+describe("mezcla (SPEC-05)", () => {
+  const mix = { voiceGain: 1.2, trackGain: 0, latencyMs: 25 };
+
+  it("valida la mezcla en caliente y al guardar", () => {
+    expect(isMessageFor({ target: "offscreen", type: "playback:mix", mix }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "take:mix", id: "t1", mix }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "take:mix", id: "t1", mix: { voiceGain: 1 } }, "offscreen")).toBe(
+      false,
+    );
+  });
+
+  it("acepta la descarga en MP3", () => {
+    expect(isMessageFor({ target: "background", type: "take:download", id: "t1", format: "mezcla-mp3" }, "background")).toBe(
+      true,
     );
   });
 });

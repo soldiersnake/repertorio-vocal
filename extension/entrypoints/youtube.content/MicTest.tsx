@@ -68,7 +68,7 @@ export function MicTest({ enabled, headphones }: MicTestProps) {
           positionMs={positionMs}
           onPlay={() => {
             setPlaying(true);
-            send({ target: "offscreen", type: "playback:play", source: "test", voiceOnly: false });
+            send({ target: "offscreen", type: "playback:play", source: "test" });
           }}
           onStop={() => send({ target: "offscreen", type: "playback:stop" })}
         />

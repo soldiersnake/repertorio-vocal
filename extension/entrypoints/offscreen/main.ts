@@ -8,6 +8,7 @@ import {
   type ContentMessage,
   type PlaybackSource,
 } from "@/lib/messages";
+import { clampGain, clampLatency, DEFAULT_MIX, delaysWithLatency, type MixSettings } from "@/lib/mix-settings";
 import { alignmentDelays } from "@/lib/take";
 import { sortTakes, toSummary, validateTakeName, type StoredTake } from "@/lib/takes";
 import {
@@ -20,6 +21,7 @@ import {
   renameTake,
   saveTake,
   setKeep,
+  setMix,
   takesUsage,
 } from "@/lib/takes-db";
 
@@ -61,8 +63,10 @@ type Take = {
   name: string;
   voice: AudioBuffer;
   track: AudioBuffer;
-  /** Segundos de retardo de cada pista al reproducir. */
+  /** Segundos de retardo de cada pista, medidos al grabar. */
   delays: { voice: number; track: number };
+  /** Volumen de cada pista y sincronía de la voz (SPEC-05). */
+  mix: MixSettings;
 };
 let lastTake: Take | null = null;
 
@@ -70,9 +74,18 @@ let lastTake: Take | null = null;
 type Playback = {
   source: PlaybackSource;
   nodes: AudioBufferSourceNode[];
+  voiceGain: GainNode | null;
   trackGain: GainNode | null;
   timer: number;
+  /** Momento del contexto que corresponde a la posición `offset` de la toma. */
+  t0: number;
+  offset: number;
 };
+/** Cambio de sincronía pendiente de aplicar (se espera a que el usuario suelte). */
+let latencyRestart: number | null = null;
+const LATENCY_RESTART_MS = 200;
+/** Constante de tiempo de la rampa de volumen: ~30 ms, sin clics. */
+const GAIN_RAMP_S = 0.01;
 let playback: Playback | null = null;
 
 /**
@@ -314,7 +327,7 @@ function startTest(): void {
 
 // ── Toma: voz + karaoke ─────────────────────────────────────────────────
 
-function startTake(videoId: string | null, videoTitle: string, startSecond: number): void {
+function startTake(videoId: string | null, videoTitle: string, startSecond: number, latencyMs: number): void {
   if (recording) return;
   if (!micStream) {
     send({ target: "content", type: "take:error", message: "Elige una entrada de audio antes de grabar." });
@@ -346,7 +359,8 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
       const [voiceBuffer, trackBuffer] = await Promise.all([decode(voiceBlob), decode(trackBlob)]);
       const delays = alignmentDelays(voiceStart, trackStart);
       const durationMs = Math.max(voiceBuffer.duration, trackBuffer.duration) * 1000;
-      const take: Take = { id: null, name: "Toma sin guardar", voice: voiceBuffer, track: trackBuffer, delays };
+      const mix: MixSettings = { ...DEFAULT_MIX, latencyMs: clampLatency(latencyMs) };
+      const take: Take = { id: null, name: "Toma sin guardar", voice: voiceBuffer, track: trackBuffer, delays, mix };
       lastTake = take;
       try {
         const saved = await saveTake(
@@ -359,7 +373,7 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
             startSecond,
             voiceDelayMs: delays.voice * 1000,
             trackDelayMs: delays.track * 1000,
-            latencyMs: 0,
+            latencyMs: mix.latencyMs,
             voiceMime: voiceBlob.type,
             trackMime: trackBlob.type,
           },
@@ -368,10 +382,10 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
         );
         take.id = saved.id;
         take.name = saved.name;
-        send({ target: "content", type: "take:ready", take: { id: saved.id, name: saved.name, durationMs } });
+        send({ target: "content", type: "take:ready", take: { id: saved.id, name: saved.name, durationMs, ...mix } });
         void sendList(videoId);
       } catch (error) {
-        send({ target: "content", type: "take:ready", take: { id: null, name: take.name, durationMs } });
+        send({ target: "content", type: "take:ready", take: { id: null, name: take.name, durationMs, ...mix } });
         send({ target: "content", type: "take:save-error", message: saveErrorMessage(error) });
       }
     })
@@ -423,39 +437,60 @@ function stopPlayback(notify = false): void {
   if (notify) send({ target: "content", type: "playback:ended", source });
 }
 
-function startSource(context: AudioContext, buffer: AudioBuffer, when: number, gain?: GainNode) {
+/**
+ * Arranca una pista que empieza `delay` segundos después del inicio de la toma, de forma que
+ * en el instante `t0` suene la posición `offset` de la toma.
+ */
+function startSource(
+  context: AudioContext,
+  buffer: AudioBuffer,
+  t0: number,
+  delay: number,
+  offset: number,
+  gain?: GainNode,
+) {
   const node = context.createBufferSource();
   node.buffer = buffer;
   if (gain) node.connect(gain).connect(context.destination);
   else node.connect(context.destination);
-  node.start(when);
+  node.start(t0 + Math.max(0, delay - offset), Math.max(0, offset - delay));
   return node;
 }
 
-async function play(source: PlaybackSource, voiceOnly: boolean): Promise<void> {
+function gainNode(context: AudioContext, value: number): GainNode {
+  const gain = context.createGain();
+  gain.gain.value = value;
+  return gain;
+}
+
+/** Reproduce la prueba o la toma desde `offset` segundos (para reanudar tras cambiar la sincronía). */
+async function play(source: PlaybackSource, offset = 0): Promise<void> {
   stopPlayback(true);
   const context = await ensurePlaybackContext();
   const t0 = context.currentTime + PLAYBACK_LEAD_S;
   const nodes: AudioBufferSourceNode[] = [];
+  let voiceGain: GainNode | null = null;
   let trackGain: GainNode | null = null;
   let durationS: number;
 
   if (source === "test") {
     if (!testBuffer) return;
-    nodes.push(startSource(context, testBuffer, t0));
+    nodes.push(startSource(context, testBuffer, t0, 0, offset));
     durationS = testBuffer.duration;
   } else {
     if (!lastTake) return;
-    const { voice, track, delays } = lastTake;
-    trackGain = context.createGain();
-    trackGain.gain.value = voiceOnly ? 0 : 1;
-    nodes.push(startSource(context, voice, t0 + delays.voice));
-    nodes.push(startSource(context, track, t0 + delays.track, trackGain));
-    durationS = Math.max(voice.duration + delays.voice, track.duration + delays.track);
+    const { voice, track, delays, mix } = lastTake;
+    const d = delaysWithLatency(delays.voice, delays.track, mix.latencyMs);
+    voiceGain = gainNode(context, mix.voiceGain);
+    trackGain = gainNode(context, mix.trackGain);
+    durationS = Math.max(voice.duration + d.voice, track.duration + d.track);
+    if (offset < voice.duration + d.voice) nodes.push(startSource(context, voice, t0, d.voice, offset, voiceGain));
+    if (offset < track.duration + d.track) nodes.push(startSource(context, track, t0, d.track, offset, trackGain));
   }
+  if (nodes.length === 0) return;
 
   const timer = window.setInterval(() => {
-    const position = Math.min(Math.max(0, context.currentTime - t0), durationS);
+    const position = Math.min(Math.max(0, offset + context.currentTime - t0), durationS);
     send({
       target: "content",
       type: "playback:progress",
@@ -473,11 +508,48 @@ async function play(source: PlaybackSource, voiceOnly: boolean): Promise<void> {
     };
   });
 
-  playback = { source, nodes, trackGain, timer };
+  playback = { source, nodes, voiceGain, trackGain, timer, t0, offset };
 }
 
-function setVoiceOnly(voiceOnly: boolean): void {
-  if (playback?.trackGain) playback.trackGain.gain.value = voiceOnly ? 0 : 1;
+/** Posición actual de la reproducción de la toma, en segundos. */
+function currentOffset(): number {
+  if (!playback || !playbackContext) return 0;
+  return Math.max(0, playback.offset + playbackContext.currentTime - playback.t0);
+}
+
+/**
+ * Mezcla en caliente (SPEC-05): el volumen cambia al momento con una rampa corta; la sincronía
+ * reanuda la reproducción en el mismo punto cuando el usuario deja de moverla.
+ */
+function applyMix(next: MixSettings): void {
+  if (!lastTake) return;
+  const mix: MixSettings = {
+    voiceGain: clampGain(next.voiceGain),
+    trackGain: clampGain(next.trackGain),
+    latencyMs: clampLatency(next.latencyMs),
+  };
+  const latencyChanged = mix.latencyMs !== lastTake.mix.latencyMs;
+  lastTake.mix = mix;
+  if (playback?.source !== "take" || !playbackContext) return;
+  const now = playbackContext.currentTime;
+  playback.voiceGain?.gain.setTargetAtTime(mix.voiceGain, now, GAIN_RAMP_S);
+  playback.trackGain?.gain.setTargetAtTime(mix.trackGain, now, GAIN_RAMP_S);
+  if (latencyChanged) {
+    if (latencyRestart !== null) window.clearTimeout(latencyRestart);
+    latencyRestart = window.setTimeout(() => {
+      latencyRestart = null;
+      if (playback?.source !== "take") return;
+      // Sin avisar de «fin»: para el panel la reproducción sigue, en el mismo punto.
+      const offset = currentOffset();
+      stopPlayback(false);
+      void play("take", offset);
+    }, LATENCY_RESTART_MS);
+  }
+}
+
+async function saveMix(id: string, mix: MixSettings): Promise<void> {
+  const updated = await setMix(await ready, id, mix);
+  if (updated && lastTake?.id === id) lastTake.mix = { ...mix };
 }
 
 // ── Tomas guardadas ─────────────────────────────────────────────────────
@@ -534,8 +606,20 @@ async function loadTake(id: string): Promise<void> {
       voice,
       track,
       delays: { voice: stored.voiceDelayMs / 1000, track: stored.trackDelayMs / 1000 },
+      mix: { voiceGain: stored.voiceGain, trackGain: stored.trackGain, latencyMs: stored.latencyMs },
     };
-    send({ target: "content", type: "take:ready", take: { id, name: stored.name, durationMs: stored.durationMs } });
+    send({
+      target: "content",
+      type: "take:ready",
+      take: {
+        id,
+        name: stored.name,
+        durationMs: stored.durationMs,
+        voiceGain: stored.voiceGain,
+        trackGain: stored.trackGain,
+        latencyMs: stored.latencyMs,
+      },
+    });
   } catch {
     send({ target: "content", type: "take:error", message: "No se pudo abrir esa toma." });
   }
@@ -584,7 +668,7 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       void ensurePlaybackContext().then(() => applyOutput(message.deviceId));
       break;
     case "take:start":
-      startTake(message.videoId, message.videoTitle, message.startSecond);
+      startTake(message.videoId, message.videoTitle, message.startSecond, message.latencyMs);
       break;
     case "take:pause":
       pauseTake();
@@ -596,10 +680,13 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       stopTake();
       break;
     case "playback:play":
-      void play(message.source, message.voiceOnly);
+      void play(message.source);
       break;
-    case "playback:voice-only":
-      setVoiceOnly(message.voiceOnly);
+    case "playback:mix":
+      applyMix(message.mix);
+      break;
+    case "take:mix":
+      void saveMix(message.id, message.mix);
       break;
     case "playback:stop":
       stopPlayback(true);
