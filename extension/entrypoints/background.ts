@@ -133,6 +133,19 @@ export default defineBackground(() => {
       case "permission:open":
         void chrome.tabs.create({ url: chrome.runtime.getURL("/permiso.html") });
         break;
+      case "take:download": {
+        // La descarga se prepara en una página de la extensión, en segundo plano (SPEC-04 G9):
+        // descarga el archivo y se cierra sola. Validado en Chrome real (Paso 1).
+        const params = new URLSearchParams({ toma: message.id, formato: message.format });
+        void chrome.tabs.create({ url: chrome.runtime.getURL(`/descargar.html?${params}`), active: false });
+        break;
+      }
+      case "download:done":
+        // La página de descarga marcó la toma como «Descargada»: que el panel refresque la lista.
+        void studioTabId().then((tabId) => {
+          if (tabId !== null) void sendToTab(tabId, { target: "content", type: "takes:changed" });
+        });
+        break;
       case "permission:granted":
         void hasOffscreen().then((open) => {
           if (open) void sendToOffscreen({ target: "offscreen", type: "mic:start" });

@@ -2,9 +2,10 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Circle, Pause, Play, Square, X } from "lucide-react";
 import {
   isMessageFor,
+  type ReadyTake,
   type ShortcutAction,
-  type TakeInfo,
 } from "@/lib/messages";
+import type { TakeSummary } from "@/lib/takes";
 import {
   formatDuration,
   takeElapsedMs,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/take";
 import { send } from "./messaging";
 import { PlaybackControls } from "./PlaybackControls";
+import { TakesList } from "./TakesList";
 import {
   currentVideoId,
   onVideoEnded,
@@ -31,7 +33,10 @@ type TakeSectionProps = {
   onBusyChange: (busy: boolean) => void;
 };
 
-/** Grabar una toma (voz + karaoke por separado) y escucharla (SPEC-03 §5.5–5.6). */
+/**
+ * Grabar una toma (voz + karaoke por separado), escucharla (SPEC-03 §5.5–5.6) y elegir entre
+ * las tomas guardadas de la canción (SPEC-04).
+ */
 export function TakeSection({
   canRecord,
   disabledReason,
@@ -40,7 +45,9 @@ export function TakeSection({
   const [phase, dispatch] = useReducer(takeReducer, { name: "idle" });
   const [fromStart, setFromStart] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [take, setTake] = useState<TakeInfo | null>(null);
+  const [take, setTake] = useState<ReadyTake | null>(null);
+  /** Toma guardada que se está abriendo para escucharla. */
+  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [voiceOnly, setVoiceOnly] = useState(false);
@@ -73,13 +80,27 @@ export function TakeSection({
     function onMessage(message: unknown) {
       if (!isMessageFor(message, "content")) return;
       switch (message.type) {
-        case "take:recorded":
+        case "take:ready":
+          // Recién grabada (y guardada o no) o una guardada que se abrió desde la lista.
           dispatch({ type: "recorded" });
           setTake(message.take);
+          setLoadingId(null);
+          setPlaying(false);
           setPositionMs(0);
+          break;
+        case "take:save-error":
+          setError(message.message);
+          break;
+        case "takes:list:result":
+          // Si se renombró la toma que está en el reproductor, que el título lo refleje.
+          setTake((current) => {
+            const updated = current?.id ? message.takes.find((t) => t.id === current.id) : undefined;
+            return current && updated && updated.name !== current.name ? { ...current, name: updated.name } : current;
+          });
           break;
         case "take:error":
           dispatch({ type: "failed" });
+          setLoadingId(null);
           setError(message.message);
           break;
         case "playback:progress":
@@ -112,6 +133,7 @@ export function TakeSection({
         target: "offscreen",
         type: "take:start",
         videoId: currentVideoId(),
+        videoTitle: document.title,
         startSecond: startSecondRef.current,
       });
       playVideo();
@@ -188,6 +210,21 @@ export function TakeSection({
       source: "take",
       voiceOnly,
     });
+  }
+
+  function selectTake(saved: TakeSummary) {
+    if (saved.id === take?.id) return;
+    setError(null);
+    setPlaying(false);
+    setLoadingId(saved.id);
+    send({ target: "offscreen", type: "take:load", id: saved.id });
+  }
+
+  function onTakeDeleted(id: string) {
+    if (take?.id === id) {
+      setTake(null);
+      setPlaying(false);
+    }
   }
 
   function toggleVoiceOnly(checked: boolean) {
@@ -289,7 +326,13 @@ export function TakeSection({
 
       {phase.name === "processing" ? (
         <p className="caption" role="status">
-          Preparando la toma…
+          Guardando la toma…
+        </p>
+      ) : null}
+
+      {loadingId && phase.name === "idle" ? (
+        <p className="caption" role="status">
+          Abriendo la toma…
         </p>
       ) : null}
 
@@ -301,12 +344,12 @@ export function TakeSection({
 
       {take && phase.name === "idle" ? (
         <div className="last-take">
-          <p className="label">
-            Última toma ·{" "}
+          <p className="label take-title" title={take.name}>
+            <span className="take-name">{take.name}</span>
             <span className="mono">{formatDuration(take.durationMs)}</span>
           </p>
           <PlaybackControls
-            label="la última toma"
+            label={`la toma «${take.name}»`}
             durationMs={take.durationMs}
             playing={playing}
             positionMs={positionMs}
@@ -322,10 +365,16 @@ export function TakeSection({
             />
             <label htmlFor="rv-voice-only">Solo mi voz</label>
           </div>
-          <p className="caption full-only">
-            La toma se borra al cerrar el panel. Guardar tomas llega en la
-            próxima versión.
-          </p>
+        </div>
+      ) : null}
+
+      {phase.name === "idle" ? (
+        <div className="full-only">
+          <TakesList
+            selectedId={take?.id ?? loadingId}
+            onSelect={selectTake}
+            onDeleted={onTakeDeleted}
+          />
         </div>
       ) : null}
     </section>

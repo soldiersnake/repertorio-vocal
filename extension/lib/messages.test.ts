@@ -32,18 +32,18 @@ describe("isMessageFor", () => {
   });
 
   it("valida los mensajes de toma y reproducción", () => {
-    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: "abc", startSecond: 0 }, "offscreen")).toBe(true);
-    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: 3, startSecond: 0 }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: "abc", videoTitle: "Soltar", startSecond: 0 }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "take:start", videoId: 3, videoTitle: "x", startSecond: 0 }, "offscreen")).toBe(false);
     expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "take", voiceOnly: true }, "offscreen")).toBe(true);
     expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "otra", voiceOnly: true }, "offscreen")).toBe(false);
     expect(isMessageFor({ target: "offscreen", type: "output:select", deviceId: "x" }, "offscreen")).toBe(true);
     expect(
       isMessageFor(
-        { target: "content", type: "take:recorded", take: { durationMs: 1000, videoId: null, startSecond: 0 } },
+        { target: "content", type: "take:ready", take: { id: null, name: "Toma - 01 (25-12-26)", durationMs: 1000 } },
         "content",
       ),
     ).toBe(true);
-    expect(isMessageFor({ target: "content", type: "take:recorded", take: { durationMs: "1" } }, "content")).toBe(false);
+    expect(isMessageFor({ target: "content", type: "take:ready", take: { id: 3, name: "x", durationMs: 1 } }, "content")).toBe(false);
     expect(
       isMessageFor({ target: "content", type: "playback:progress", source: "test", positionMs: 10, durationMs: NaN }, "content"),
     ).toBe(false);
@@ -91,5 +91,42 @@ describe("atajos de la toma", () => {
   it("cada comando del manifest tiene su acción", () => {
     expect(SHORTCUT_COMMANDS["take-record"]).toBe("record");
     expect(SHORTCUT_COMMANDS["take-pause"]).toBe("pause");
+  });
+});
+
+describe("mensajes de tomas guardadas (SPEC-04)", () => {
+  const summary = {
+    id: "t1",
+    name: "Soltar - 01 (25-12-26)",
+    number: 1,
+    createdAt: 1,
+    keep: false,
+    downloadedAt: null,
+    durationMs: 1000,
+    bytes: 10,
+  };
+
+  it("valida la lista con sus totales", () => {
+    const usage = { takesCount: 1, bytes: 10, freeBytes: null, expiringSoon: 0 };
+    expect(
+      isMessageFor({ target: "content", type: "takes:list:result", videoId: "abc", takes: [summary], usage }, "content"),
+    ).toBe(true);
+    expect(
+      isMessageFor(
+        { target: "content", type: "takes:list:result", videoId: "abc", takes: [{ ...summary, keep: "no" }], usage },
+        "content",
+      ),
+    ).toBe(false);
+  });
+
+  it("valida acciones sobre una toma y la descarga", () => {
+    expect(isMessageFor({ target: "offscreen", type: "take:keep", id: "t1", keep: true }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "take:rename", id: "", name: "x" }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "background", type: "take:download", id: "t1", format: "pistas" }, "background")).toBe(
+      true,
+    );
+    expect(isMessageFor({ target: "background", type: "take:download", id: "t1", format: "mp3" }, "background")).toBe(
+      false,
+    );
   });
 });

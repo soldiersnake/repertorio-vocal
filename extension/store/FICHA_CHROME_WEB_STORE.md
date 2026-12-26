@@ -29,9 +29,11 @@ Repertorio Vocal: Estudio añade un botón de micrófono a los controles del rep
 Atajos: Alt+Shift+E abre o cierra el Estudio, Alt+Shift+R graba o detiene la toma y Alt+Shift+P la pausa o reanuda.
 El panel se puede reducir y mover para que no tape tu lista de YouTube.
 
+Tus tomas se guardan solas en tu ordenador, con el nombre del video, su número y la fecha. Las escuchas, las renombras, las borras o las descargas: la mezcla, solo tu voz o las pistas separadas. Las que no marques con ★ se borran solas a los 30 días.
+
 La extensión recuerda tu entrada y tu salida. El audio nunca sale de tu ordenador: no se envía a ningún servidor.
 
-Próximamente: guardar tus tomas y conectarlas con tu repertorio en Repertorio Vocal.
+Próximamente: volumen de cada pista, ajuste de latencia y conectar tus tomas con tu repertorio en Repertorio Vocal.
 
 Esta extensión no está afiliada a YouTube ni a Google.
 ```
@@ -58,6 +60,7 @@ Ayudar a cantantes a preparar y comprobar su entrada de audio (micrófono o inte
 |---|---|
 | `offscreen` | `Se usa para abrir el micrófono elegido por el usuario en un documento interno de la extensión y medir su nivel o grabar una prueba de 5 segundos, sin procesar audio dentro de la página de YouTube.` |
 | `storage` | `Guarda en el navegador la entrada y la salida de audio que eligió el usuario y su confirmación de que usa auriculares.` |
+| `unlimitedStorage` | `Guarda las tomas del usuario (su voz y el karaoke) en el almacenamiento local de la extensión sin que Chrome las borre si el disco se llena. Las tomas no salen del dispositivo.` |
 | `tabCapture` | `Captura solo el audio de la pestaña de YouTube donde el usuario abrió el Estudio pulsando el icono de la extensión (o Alt+Shift+E), para reproducir el karaoke por la salida de audio elegida y grabarlo en una pista separada de la voz. No captura imagen ni contenido de la página y el audio no sale del dispositivo.` |
 | Permiso de host (`https://www.youtube.com/*`) | `Muestra el botón y el panel «Estudio» en las páginas de video de YouTube. No lee ni modifica el contenido de la página más allá de añadir ese botón.` |
 

@@ -8,7 +8,7 @@ export default defineConfig({
   manifest: {
     name: "Repertorio Vocal — Estudio",
     description: "Graba tu voz mientras ensayas con un karaoke de YouTube.",
-    permissions: ["offscreen", "storage", "tabCapture"],
+    permissions: ["offscreen", "storage", "tabCapture", "unlimitedStorage"],
     action: { default_title: "Repertorio Vocal — Estudio" },
     commands: {
       _execute_action: {
