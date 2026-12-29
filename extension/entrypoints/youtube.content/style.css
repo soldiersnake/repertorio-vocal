@@ -499,11 +499,10 @@ select:hover {
   position: relative;
 }
 
+/* Fijo a la ventana (top/bottom/right desde TakesList) para salir de la lista con scroll. */
 .menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 2;
+  position: fixed;
+  z-index: 3;
   min-width: 210px;
   margin: 0;
   padding: 4px;
