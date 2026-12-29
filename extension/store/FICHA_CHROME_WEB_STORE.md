@@ -25,7 +25,8 @@ Repertorio Vocal: Estudio añade un botón de micrófono a los controles del rep
 • Confirma que usas auriculares, para que el karaoke no se cuele en tu voz.
 • Elige por dónde quieres oír el karaoke y tus tomas: auriculares, altavoces o tu interfaz.
 • Graba una toma: cuenta atrás, el video arranca y se graban tu voz y el karaoke en pistas separadas.
-• Escucha la toma y ajusta el volumen de tu voz y del karaoke (hasta 150 %, con silencio) y la sincronía de la voz, en milisegundos, si tu equipo la retrasa.
+• Escucha la toma con pausa, salta a cualquier punto con la barra o retrocede 5 segundos para repetir una frase.
+• Ajusta el volumen de tu voz y del karaoke (hasta 150 %, con silencio) y la sincronía de la voz, en milisegundos, si tu equipo la retrasa.
 • Haz una prueba de micrófono de 5 segundos y escúchate sin los filtros de videollamada del navegador.
 
 Atajos: Alt+Shift+E abre o cierra el Estudio, Alt+Shift+R graba o detiene la toma y Alt+Shift+P la pausa o reanuda.
