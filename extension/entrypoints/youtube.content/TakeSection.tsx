@@ -6,6 +6,7 @@ import {
   type ShortcutAction,
 } from "@/lib/messages";
 import { clampLatency, type MixSettings } from "@/lib/mix-settings";
+import { playFrom } from "@/lib/seek";
 import { STORAGE } from "@/lib/storage-keys";
 import type { TakeSummary } from "@/lib/takes";
 import {
@@ -16,7 +17,7 @@ import {
 } from "@/lib/take";
 import { send } from "./messaging";
 import { KaraokeMute, MixControls } from "./MixControls";
-import { PlaybackControls } from "./PlaybackControls";
+import { TakePlayer } from "./TakePlayer";
 import { TakesList } from "./TakesList";
 import {
   currentVideoId,
@@ -58,7 +59,8 @@ export function TakeSection({
   const [now, setNow] = useState(() => Date.now());
   const startSecondRef = useRef(0);
   /** Sincronía por defecto (M5), leída al armar la toma. */
-  const defaultLatencyRef = useRef(0);
+  /** null: el usuario no guardó una; la toma empezará con el retraso medido (SPEC-05.1 L3). */
+  const defaultLatencyRef = useRef<number | null>(null);
   const mixSaveRef = useRef<number | null>(null);
   const phaseRef = useRef<TakePhase>(phase);
   useEffect(() => {
@@ -115,6 +117,12 @@ export function TakeSection({
           break;
         case "take:shortcut":
           shortcutRef.current(message.action);
+          break;
+        case "playback:paused":
+          if (message.source === "take") {
+            setPlaying(false);
+            setPositionMs(message.positionMs);
+          }
           break;
         case "playback:ended":
           if (message.source === "take") {
@@ -190,7 +198,7 @@ export function TakeSection({
     startSecondRef.current = prepareVideo(fromStart);
     void chrome.storage.local.get(STORAGE.defaultLatencyMs).then((stored) => {
       const value: unknown = stored[STORAGE.defaultLatencyMs];
-      defaultLatencyRef.current = typeof value === "number" ? clampLatency(value) : 0;
+      defaultLatencyRef.current = typeof value === "number" ? clampLatency(value) : null;
     });
     dispatch({ type: "arm", seconds: COUNTDOWN_SECONDS });
   }
@@ -220,6 +228,7 @@ export function TakeSection({
       target: "offscreen",
       type: "playback:play",
       source: "take",
+      fromMs: take ? playFrom(positionMs, take.durationMs) : 0,
     });
   }
 
@@ -236,6 +245,12 @@ export function TakeSection({
       setTake(null);
       setPlaying(false);
     }
+  }
+
+  /** Saltar a otro punto (SPEC-05.1): sonando, el sonido salta; parada, empezará desde ahí. */
+  function seekTo(ms: number) {
+    setPositionMs(ms);
+    if (playing) send({ target: "offscreen", type: "playback:seek", positionMs: ms });
   }
 
   /** Mezcla en caliente (M1–M3) y guardado en la toma al soltar o tras una pausa (M4). */
@@ -371,17 +386,18 @@ export function TakeSection({
             <span className="mono">{formatDuration(take.durationMs)}</span>
           </p>
           <div className="player-row">
-            <PlaybackControls
+            <TakePlayer
               label={`la toma «${take.name}»`}
               durationMs={take.durationMs}
               playing={playing}
               positionMs={positionMs}
               onPlay={playTake}
-              onStop={() => send({ target: "offscreen", type: "playback:stop" })}
+              onPause={() => send({ target: "offscreen", type: "playback:pause" })}
+              onSeek={seekTo}
             />
             {mix ? <KaraokeMute mix={mix} onChange={changeMix} /> : null}
           </div>
-          {mix ? <MixControls mix={mix} onChange={changeMix} /> : null}
+          {mix ? <MixControls mix={mix} measuredLatencyMs={take.measuredLatencyMs} onChange={changeMix} /> : null}
         </div>
       ) : null}
 

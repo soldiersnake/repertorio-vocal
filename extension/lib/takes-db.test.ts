@@ -30,6 +30,7 @@ function newTake(overrides: Partial<NewTake> = {}): NewTake {
     voiceDelayMs: 0,
     trackDelayMs: 12,
     latencyMs: 0,
+    measuredLatencyMs: -45,
     voiceMime: "audio/webm;codecs=opus",
     trackMime: "audio/webm;codecs=opus",
     ...overrides,
@@ -158,8 +159,14 @@ describe("mezcla (SPEC-05)", () => {
     const old: Record<string, unknown> = { ...take };
     delete old.voiceGain;
     delete old.trackGain;
+    delete old.measuredLatencyMs;
     tx.objectStore("takes").put(old);
     await new Promise((resolve) => (tx.oncomplete = resolve));
-    expect(await getTake(db, take.id)).toMatchObject({ voiceGain: 1, trackGain: 1, latencyMs: 0 });
+    expect(await getTake(db, take.id)).toMatchObject({ voiceGain: 1, trackGain: 1, latencyMs: 0, measuredLatencyMs: 0 });
+  });
+
+  it("guarda el retraso medido de la toma", async () => {
+    const take = await saveTake(db, newTake(), voice(), track());
+    expect((await getTake(db, take.id))?.measuredLatencyMs).toBe(-45);
   });
 });

@@ -6,8 +6,9 @@ export type MixSettings = { voiceGain: number; trackGain: number; latencyMs: num
 export const GAIN_MIN = 0;
 export const GAIN_MAX = 1.5;
 export const GAIN_STEP = 0.05;
-export const LATENCY_MIN = -300;
-export const LATENCY_MAX = 300;
+/** ±500 ms (SPEC-05.1 L1): cubre la latencia de interfaces por USB en Windows y deja margen para Bluetooth. */
+export const LATENCY_MIN = -500;
+export const LATENCY_MAX = 500;
 export const LATENCY_STEP = 5;
 
 export const DEFAULT_MIX: MixSettings = { voiceGain: 1, trackGain: 1, latencyMs: 0 };
@@ -39,6 +40,17 @@ export function withMixDefaults<T extends object>(take: T): T & MixSettings {
     trackGain: clampGain(read("trackGain") ?? DEFAULT_MIX.trackGain),
     latencyMs: clampLatency(read("latencyMs") ?? DEFAULT_MIX.latencyMs),
   };
+}
+
+/**
+ * Retraso medido del equipo (SPEC-05.1 L2), como sincronía en ms: el karaoke llega tarde a tus
+ * oídos (salida del Estudio) y tu voz tarda en entrar (micrófono), así que la voz queda
+ * corrida hacia atrás y hay que adelantarla. Valores en segundos, como los da el navegador.
+ */
+export function measuredLatencyMs(outputS: number, baseS: number, inputS: number): number {
+  const parts = [outputS, baseS, inputS].map((value) => (Number.isFinite(value) && value > 0 ? value : 0));
+  const total = parts.reduce((sum, value) => sum + value, 0);
+  return clampLatency(-total * 1000) || 0; // Sin -0.
 }
 
 /** «120 %», o «Silencio» a 0. */

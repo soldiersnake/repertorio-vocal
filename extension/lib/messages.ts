@@ -13,7 +13,13 @@ export type CaptureState = "habilitada" | "no-habilitada" | "error";
 export type PlaybackSource = "test" | "take";
 
 /** La toma que está lista en el reproductor. `id` null = no se pudo guardar (solo en memoria). */
-export type ReadyTake = { id: string | null; name: string; durationMs: number } & MixSettings;
+export type ReadyTake = {
+  id: string | null;
+  name: string;
+  durationMs: number;
+  /** Retraso del equipo medido al grabar (SPEC-05.1 L2); 0 si no se pudo medir. */
+  measuredLatencyMs: number;
+} & MixSettings;
 
 /** Totales de todas las tomas guardadas (SPEC-04 §5.7). */
 export type TakesUsageInfo = { takesCount: number; bytes: number; freeBytes: number | null; expiringSoon: number };
@@ -39,11 +45,20 @@ export type OffscreenMessage = Base<"offscreen"> &
     | { type: "capture:start"; streamId: string }
     | { type: "capture:stop" }
     | { type: "output:select"; deviceId: string }
-    | { type: "take:start"; videoId: string | null; videoTitle: string; startSecond: number; latencyMs: number }
+    | {
+        type: "take:start";
+        videoId: string | null;
+        videoTitle: string;
+        startSecond: number;
+        /** Sincronía por defecto guardada por el usuario; null: usar el retraso medido (L3). */
+        latencyMs: number | null;
+      }
     | { type: "take:pause" }
     | { type: "take:resume" }
     | { type: "take:stop" }
-    | { type: "playback:play"; source: PlaybackSource }
+    | { type: "playback:play"; source: PlaybackSource; fromMs?: number }
+    | { type: "playback:seek"; positionMs: number }
+    | { type: "playback:pause" }
     | { type: "playback:mix"; mix: MixSettings }
     | { type: "take:mix"; id: string; mix: MixSettings }
     | { type: "playback:stop" }
@@ -74,6 +89,7 @@ export type ContentMessage = Base<"content"> &
     | { type: "take:error"; message: string }
     | { type: "playback:progress"; source: PlaybackSource; positionMs: number; durationMs: number }
     | { type: "playback:ended"; source: PlaybackSource }
+    | { type: "playback:paused"; source: PlaybackSource; positionMs: number }
   );
 
 export type StudioMessage = BackgroundMessage | OffscreenMessage | ContentMessage;
@@ -105,6 +121,8 @@ const TYPES: Record<Target, readonly string[]> = {
     "playback:mix",
     "take:mix",
     "playback:stop",
+    "playback:seek",
+    "playback:pause",
     "takes:list",
     "take:load",
     "take:rename",
@@ -129,6 +147,7 @@ const TYPES: Record<Target, readonly string[]> = {
     "take:error",
     "playback:progress",
     "playback:ended",
+    "playback:paused",
   ],
 };
 
@@ -205,7 +224,7 @@ export function isMessageFor<T extends Target>(
         isVideoId(value.videoId) &&
         typeof value.videoTitle === "string" &&
         isNumber(value.startSecond) &&
-        isNumber(value.latencyMs)
+        (value.latencyMs === null || isNumber(value.latencyMs))
       );
     case "take:ready":
       return (
@@ -213,6 +232,7 @@ export function isMessageFor<T extends Target>(
         (value.take.id === null || typeof value.take.id === "string") &&
         typeof value.take.name === "string" &&
         isNumber(value.take.durationMs) &&
+        isNumber(value.take.measuredLatencyMs) &&
         isMix(value.take)
       );
     case "take:save-error":
@@ -240,7 +260,11 @@ export function isMessageFor<T extends Target>(
     case "take:download":
       return isId(value.id) && isDownloadFormat(value.format);
     case "playback:play":
-      return isSource(value.source);
+      return isSource(value.source) && (value.fromMs === undefined || isNumber(value.fromMs));
+    case "playback:seek":
+      return isNumber(value.positionMs);
+    case "playback:paused":
+      return isSource(value.source) && isNumber(value.positionMs);
     case "playback:mix":
       return isMix(value.mix);
     case "take:mix":

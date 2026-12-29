@@ -8,7 +8,14 @@ import {
   type ContentMessage,
   type PlaybackSource,
 } from "@/lib/messages";
-import { clampGain, clampLatency, DEFAULT_MIX, delaysWithLatency, type MixSettings } from "@/lib/mix-settings";
+import {
+  clampGain,
+  clampLatency,
+  DEFAULT_MIX,
+  delaysWithLatency,
+  measuredLatencyMs,
+  type MixSettings,
+} from "@/lib/mix-settings";
 import { alignmentDelays } from "@/lib/take";
 import { sortTakes, toSummary, validateTakeName, type StoredTake } from "@/lib/takes";
 import {
@@ -67,6 +74,8 @@ type Take = {
   delays: { voice: number; track: number };
   /** Volumen de cada pista y sincronía de la voz (SPEC-05). */
   mix: MixSettings;
+  /** Retraso del equipo medido al grabar (SPEC-05.1 L2). */
+  measuredLatencyMs: number;
 };
 let lastTake: Take | null = null;
 
@@ -327,7 +336,20 @@ function startTest(): void {
 
 // ── Toma: voz + karaoke ─────────────────────────────────────────────────
 
-function startTake(videoId: string | null, videoTitle: string, startSecond: number, latencyMs: number): void {
+/**
+ * Lo que Chrome sabe del retraso del equipo (SPEC-05.1 L2): el karaoke suena en tus auriculares a
+ * través del Estudio (latencia de salida) y tu voz tarda en llegar (latencia de entrada). No incluye
+ * todo el camino (la captura de la pestaña, por ejemplo), así que es un punto de partida.
+ */
+function measureLatency(): number {
+  const output = playbackContext ? playbackContext.outputLatency : 0;
+  const base = playbackContext ? playbackContext.baseLatency : 0;
+  const settings = micStream?.getAudioTracks()[0]?.getSettings();
+  const input: unknown = settings ? Reflect.get(settings, "latency") : undefined;
+  return measuredLatencyMs(output, base, typeof input === "number" ? input : 0);
+}
+
+function startTake(videoId: string | null, videoTitle: string, startSecond: number, latencyMs: number | null): void {
   if (recording) return;
   if (!micStream) {
     send({ target: "content", type: "take:error", message: "Elige una entrada de audio antes de grabar." });
@@ -342,6 +364,7 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
     return;
   }
   stopPlayback(true);
+  const measured = measureLatency();
   const voice = createRecorder(micStream);
   const track = createRecorder(tabStream);
   const voiceDone = collect(voice);
@@ -359,8 +382,17 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
       const [voiceBuffer, trackBuffer] = await Promise.all([decode(voiceBlob), decode(trackBlob)]);
       const delays = alignmentDelays(voiceStart, trackStart);
       const durationMs = Math.max(voiceBuffer.duration, trackBuffer.duration) * 1000;
-      const mix: MixSettings = { ...DEFAULT_MIX, latencyMs: clampLatency(latencyMs) };
-      const take: Take = { id: null, name: "Toma sin guardar", voice: voiceBuffer, track: trackBuffer, delays, mix };
+      // L3: la sincronía guardada por el usuario manda; si no hay, el retraso medido.
+      const mix: MixSettings = { ...DEFAULT_MIX, latencyMs: clampLatency(latencyMs ?? measured) };
+      const take: Take = {
+        id: null,
+        name: "Toma sin guardar",
+        voice: voiceBuffer,
+        track: trackBuffer,
+        delays,
+        mix,
+        measuredLatencyMs: measured,
+      };
       lastTake = take;
       try {
         const saved = await saveTake(
@@ -374,6 +406,7 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
             voiceDelayMs: delays.voice * 1000,
             trackDelayMs: delays.track * 1000,
             latencyMs: mix.latencyMs,
+            measuredLatencyMs: measured,
             voiceMime: voiceBlob.type,
             trackMime: trackBlob.type,
           },
@@ -382,10 +415,18 @@ function startTake(videoId: string | null, videoTitle: string, startSecond: numb
         );
         take.id = saved.id;
         take.name = saved.name;
-        send({ target: "content", type: "take:ready", take: { id: saved.id, name: saved.name, durationMs, ...mix } });
+        send({
+          target: "content",
+          type: "take:ready",
+          take: { id: saved.id, name: saved.name, durationMs, measuredLatencyMs: measured, ...mix },
+        });
         void sendList(videoId);
       } catch (error) {
-        send({ target: "content", type: "take:ready", take: { id: null, name: take.name, durationMs, ...mix } });
+        send({
+          target: "content",
+          type: "take:ready",
+          take: { id: null, name: take.name, durationMs, measuredLatencyMs: measured, ...mix },
+        });
         send({ target: "content", type: "take:save-error", message: saveErrorMessage(error) });
       }
     })
@@ -487,7 +528,11 @@ async function play(source: PlaybackSource, offset = 0): Promise<void> {
     if (offset < voice.duration + d.voice) nodes.push(startSource(context, voice, t0, d.voice, offset, voiceGain));
     if (offset < track.duration + d.track) nodes.push(startSource(context, track, t0, d.track, offset, trackGain));
   }
-  if (nodes.length === 0) return;
+  if (nodes.length === 0) {
+    // Se pidió un punto pasado el final: para el panel, la toma terminó.
+    send({ target: "content", type: "playback:ended", source });
+    return;
+  }
 
   const timer = window.setInterval(() => {
     const position = Math.min(Math.max(0, offset + context.currentTime - t0), durationS);
@@ -545,6 +590,23 @@ function applyMix(next: MixSettings): void {
       void play("take", offset);
     }, LATENCY_RESTART_MS);
   }
+}
+
+/** Salta a otro punto sin avisar de fin: para el panel la reproducción sigue (SPEC-05.1 N1). */
+function seekPlayback(offset: number): void {
+  if (!playback) return;
+  const { source } = playback;
+  stopPlayback(false);
+  void play(source, Math.max(0, offset));
+}
+
+/** Pausa (N3): para el sonido y devuelve la posición para reanudar desde ahí. */
+function pausePlayback(): void {
+  if (!playback) return;
+  const { source } = playback;
+  const positionMs = Math.round(currentOffset() * 1000);
+  stopPlayback(false);
+  send({ target: "content", type: "playback:paused", source, positionMs });
 }
 
 async function saveMix(id: string, mix: MixSettings): Promise<void> {
@@ -607,6 +669,7 @@ async function loadTake(id: string): Promise<void> {
       track,
       delays: { voice: stored.voiceDelayMs / 1000, track: stored.trackDelayMs / 1000 },
       mix: { voiceGain: stored.voiceGain, trackGain: stored.trackGain, latencyMs: stored.latencyMs },
+      measuredLatencyMs: stored.measuredLatencyMs,
     };
     send({
       target: "content",
@@ -618,6 +681,7 @@ async function loadTake(id: string): Promise<void> {
         voiceGain: stored.voiceGain,
         trackGain: stored.trackGain,
         latencyMs: stored.latencyMs,
+        measuredLatencyMs: stored.measuredLatencyMs,
       },
     });
   } catch {
@@ -680,7 +744,13 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
       stopTake();
       break;
     case "playback:play":
-      void play(message.source);
+      void play(message.source, (message.fromMs ?? 0) / 1000);
+      break;
+    case "playback:seek":
+      seekPlayback(message.positionMs / 1000);
+      break;
+    case "playback:pause":
+      pausePlayback();
       break;
     case "playback:mix":
       applyMix(message.mix);

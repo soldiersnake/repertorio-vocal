@@ -17,6 +17,8 @@ import { STORAGE } from "@/lib/storage-keys";
 
 type MixControlsProps = {
   mix: MixSettings;
+  /** Retraso del equipo medido al grabar la toma (SPEC-05.1 L4); 0 si no hay medida. */
+  measuredLatencyMs?: number;
   /** `commit`: el usuario soltó el control; se guarda en la toma al momento. */
   onChange: (mix: MixSettings, commit: boolean) => void;
 };
@@ -27,7 +29,7 @@ type Track = "voiceGain" | "trackGain";
  * Volumen de la voz y del karaoke, con silencio, y sincronía de la voz (SPEC-05 M1–M5).
  * Solo en la vista ampliada; en la reducida queda `KaraokeMute`.
  */
-export function MixControls({ mix, onChange }: MixControlsProps) {
+export function MixControls({ mix, measuredLatencyMs = 0, onChange }: MixControlsProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   function setLatency(value: number, commit: boolean) {
@@ -88,6 +90,19 @@ export function MixControls({ mix, onChange }: MixControlsProps) {
             Restablecer
           </button>
         </div>
+        {measuredLatencyMs !== 0 ? (
+          <p className="caption mix-measured">
+            Retraso medido de tu equipo: <span className="mono">{latencyLabel(measuredLatencyMs)}</span>
+            {mix.latencyMs !== measuredLatencyMs ? (
+              <>
+                {" · "}
+                <button type="button" className="link-button" onClick={() => setLatency(measuredLatencyMs, true)}>
+                  Usar el medido
+                </button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         <button type="button" className="link-button" onClick={() => void saveAsDefault()}>
           Usar en las próximas tomas
         </button>
