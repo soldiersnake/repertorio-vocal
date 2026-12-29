@@ -35,7 +35,9 @@ npm run build        # genera extension/.output/chrome-mv3
 npm run check        # typecheck + lint + tests + build
 ```
 
-Para instalarla: `chrome://extensions` (o `brave://extensions`) → activar **Modo desarrollador** → **Cargar descomprimida** → carpeta `extension/.output/chrome-mv3`. Requiere Chrome 116 o superior.
+**Chrome Web Store** (publicada como oculta, solo con el enlace): https://chromewebstore.google.com/detail/plekobgmkcbdcpapkoacpjkbndhnmjcj · ID `plekobgmkcbdcpapkoacpjkbndhnmjcj`.
+
+Para instalar la versión de desarrollo: `chrome://extensions` (o `brave://extensions`) → activar **Modo desarrollador** → **Cargar descomprimida** → carpeta `extension/.output/chrome-mv3`. Requiere Chrome 116 o superior.
 
 Cómo grabar una toma:
 1. Abre el karaoke en YouTube y pulsa el **icono de la extensión** en la barra de Chrome (o **Alt+Shift+E**). Esa pulsación conecta el audio de la pestaña: Chrome solo deja capturarlo así. El botón del micrófono en los controles del reproductor abre y cierra el panel.

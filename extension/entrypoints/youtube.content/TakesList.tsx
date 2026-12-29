@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Download, Pencil, Star, Trash2 } from "lucide-react";
 import { isMessageFor, type TakesUsageInfo } from "@/lib/messages";
 import { STORAGE } from "@/lib/storage-keys";
@@ -29,6 +29,9 @@ const DOWNLOADS: readonly { format: DownloadFormat; label: string }[] = [
   { format: "pistas", label: "Pistas separadas (.zip)" },
 ];
 
+/** Alto aproximado del menú de descarga (4 opciones de 36 px y márgenes). */
+const MENU_HEIGHT_PX = 160;
+
 /** Tomas guardadas de la canción abierta: escuchar, ★, descargar, renombrar y borrar (SPEC-04 §5.3). */
 export function TakesList({ selectedId, onSelect, onDeleted }: TakesListProps) {
   const [takes, setTakes] = useState<TakeSummary[] | null>(null);
@@ -38,6 +41,8 @@ export function TakesList({ selectedId, onSelect, onDeleted }: TakesListProps) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
+  /** Posición del menú respecto a la ventana: así no lo recorta la lista con scroll. */
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const [noticeSeen, setNoticeSeen] = useState(true);
   /** Momento de la última lista: base para «se borra en N días». */
   const [now, setNow] = useState(() => Date.now());
@@ -84,11 +89,39 @@ export function TakesList({ selectedId, onSelect, onDeleted }: TakesListProps) {
   useEffect(() => {
     if (!menuId) return;
     const onPointer = (event: PointerEvent) => {
-      if (menuRef.current && !event.composedPath().includes(menuRef.current)) setMenuId(null);
+      const path = event.composedPath();
+      // El propio botón de Descargar abre y cierra el menú con su clic.
+      const onToggle = path.some((node) => node instanceof HTMLElement && node.dataset.menuToggle !== undefined);
+      if (menuRef.current && !path.includes(menuRef.current) && !onToggle) setMenuId(null);
     };
+    // Si se desplaza la lista o el panel, o cambia la ventana, el menú quedaría suelto: se cierra.
+    const close = () => setMenuId(null);
     window.addEventListener("pointerdown", onPointer, true);
-    return () => window.removeEventListener("pointerdown", onPointer, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
   }, [menuId]);
+
+  /** Abre el menú bajo el botón, alineado a su derecha; si no cabe debajo, encima. */
+  function toggleMenu(id: string, button: HTMLElement) {
+    if (menuId === id) {
+      setMenuId(null);
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const right = window.innerWidth - rect.right;
+    const roomBelow = window.innerHeight - rect.bottom;
+    setMenuStyle(
+      roomBelow >= MENU_HEIGHT_PX + 8
+        ? { top: rect.bottom + 4, right }
+        : { bottom: window.innerHeight - rect.top + 4, right },
+    );
+    setMenuId(id);
+  }
 
   function startRename(take: TakeSummary) {
     setConfirmId(null);
@@ -244,7 +277,8 @@ export function TakesList({ selectedId, onSelect, onDeleted }: TakesListProps) {
                           title="Descargar"
                           aria-haspopup="menu"
                           aria-expanded={menuId === take.id}
-                          onClick={() => setMenuId(menuId === take.id ? null : take.id)}
+                          data-menu-toggle
+                          onClick={(event) => toggleMenu(take.id, event.currentTarget)}
                         >
                           <Download aria-hidden size={16} strokeWidth={1.75} />
                         </button>
@@ -253,6 +287,7 @@ export function TakesList({ selectedId, onSelect, onDeleted }: TakesListProps) {
                             ref={menuRef}
                             className="menu"
                             role="menu"
+                            style={menuStyle}
                             onKeyDown={(event) => {
                               if (event.key === "Escape") {
                                 event.stopPropagation();
