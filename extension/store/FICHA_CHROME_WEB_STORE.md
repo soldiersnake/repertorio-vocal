@@ -1,5 +1,7 @@
 # Ficha para la Chrome Web Store — Repertorio Vocal: Estudio
 
+> Publicada (oculta): https://chromewebstore.google.com/detail/plekobgmkcbdcpapkoacpjkbndhnmjcj · ID `plekobgmkcbdcpapkoacpjkbndhnmjcj`
+
 Archivos de esta carpeta: `icon-128.png`, `captura-1280x800.png`, `promo-440x280.png`.
 Paquete: `extension/.output/repertorio-vocal-estudio-<versión>-chrome.zip` (se genera con `npm run zip`; para actualizar, sube la versión en `package.json` y súbelo en la pestaña «Paquete»).
 
