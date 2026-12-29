@@ -19,6 +19,8 @@ export type StoredTake = {
   trackDelayMs: number;
   /** Sincronía de la voz en ms (SPEC-05): positiva = más tarde. */
   latencyMs: number;
+  /** Retraso del equipo medido al grabar (SPEC-05.1 L2); 0 en tomas anteriores a la 0.4.1. */
+  measuredLatencyMs: number;
   /** Volumen de cada pista (SPEC-05); 1 = 100 %. */
   voiceGain: number;
   trackGain: number;

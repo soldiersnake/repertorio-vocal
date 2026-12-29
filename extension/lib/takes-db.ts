@@ -50,9 +50,11 @@ function isStoredTake(value: unknown): value is StoredTake {
   return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
 }
 
-/** Registro leído de la base: los de versiones anteriores no traen la mezcla (SPEC-05). */
+/** Registro leído de la base: los de versiones anteriores no traen la mezcla (SPEC-05) ni el retraso medido (SPEC-05.1). */
 function readTake(value: unknown): StoredTake | null {
-  return isStoredTake(value) ? withMixDefaults(value) : null;
+  if (!isStoredTake(value)) return null;
+  const measured: unknown = Reflect.get(value, "measuredLatencyMs");
+  return withMixDefaults({ ...value, measuredLatencyMs: typeof measured === "number" && Number.isFinite(measured) ? measured : 0 });
 }
 
 function readTakes(values: readonly unknown[]): StoredTake[] {

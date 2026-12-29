@@ -5,6 +5,7 @@ import {
   delaysWithLatency,
   gainLabel,
   latencyLabel,
+  measuredLatencyMs,
   withMixDefaults,
 } from "./mix-settings";
 
@@ -17,10 +18,10 @@ describe("límites y pasos", () => {
     expect(clampGain(Number.NaN)).toBe(1);
   });
 
-  it("sincronía entre −300 y 300 ms, en pasos de 5", () => {
+  it("sincronía entre −500 y 500 ms, en pasos de 5", () => {
     expect(clampLatency(12)).toBe(10);
     expect(clampLatency(13)).toBe(15);
-    expect(clampLatency(-999)).toBe(-300);
+    expect(clampLatency(-999)).toBe(-500);
     expect(clampLatency(Number.NaN)).toBe(0);
   });
 });
@@ -74,5 +75,18 @@ describe("delaysWithLatency", () => {
     expect(d.voice).toBeGreaterThanOrEqual(0);
     expect(d.track).toBeGreaterThanOrEqual(0);
     expect(d.track - d.voice).toBeCloseTo(0.25);
+  });
+});
+
+describe("retraso medido (SPEC-05.1)", () => {
+  it("suma salida, base y entrada y lo da como adelanto de la voz", () => {
+    expect(measuredLatencyMs(0.04, 0.01, 0.012)).toBe(-60);
+  });
+  it("ignora valores que el navegador no da", () => {
+    expect(measuredLatencyMs(Number.NaN, 0.01, -1)).toBe(-10);
+    expect(measuredLatencyMs(0, 0, 0)).toBe(0);
+  });
+  it("no pasa del límite", () => {
+    expect(measuredLatencyMs(2, 0, 0)).toBe(-500);
   });
 });

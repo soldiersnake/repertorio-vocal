@@ -39,7 +39,7 @@ describe("isMessageFor", () => {
     expect(isMessageFor({ target: "offscreen", type: "output:select", deviceId: "x" }, "offscreen")).toBe(true);
     expect(
       isMessageFor(
-        { target: "content", type: "take:ready", take: { id: null, name: "Toma - 01 (25-12-26)", durationMs: 1000, voiceGain: 1, trackGain: 1, latencyMs: 0 } },
+        { target: "content", type: "take:ready", take: { id: null, name: "Toma - 01 (25-12-26)", durationMs: 1000, measuredLatencyMs: -40, voiceGain: 1, trackGain: 1, latencyMs: 0 } },
         "content",
       ),
     ).toBe(true);
@@ -146,5 +146,22 @@ describe("mezcla (SPEC-05)", () => {
     expect(isMessageFor({ target: "background", type: "take:download", id: "t1", format: "mezcla-mp3" }, "background")).toBe(
       true,
     );
+  });
+});
+
+describe("moverse por la toma (SPEC-05.1)", () => {
+  it("reproducir desde un punto, saltar y pausar", () => {
+    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "take", fromMs: 3000 }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "playback:play", source: "take", fromMs: "3" }, "offscreen")).toBe(false);
+    expect(isMessageFor({ target: "offscreen", type: "playback:seek", positionMs: 12_000 }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "offscreen", type: "playback:pause" }, "offscreen")).toBe(true);
+    expect(isMessageFor({ target: "content", type: "playback:paused", source: "take", positionMs: 5000 }, "content")).toBe(true);
+  });
+
+  it("la toma nueva puede pedir el retraso medido", () => {
+    const start = { target: "offscreen", type: "take:start", videoId: "abc", videoTitle: "Soltar", startSecond: 0 };
+    expect(isMessageFor({ ...start, latencyMs: null }, "offscreen")).toBe(true);
+    expect(isMessageFor({ ...start, latencyMs: -280 }, "offscreen")).toBe(true);
+    expect(isMessageFor({ ...start, latencyMs: "x" }, "offscreen")).toBe(false);
   });
 });
